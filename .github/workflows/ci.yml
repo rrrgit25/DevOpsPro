@@ -64,7 +64,7 @@ jobs:
           # Prod must render as an Argo Rollouts canary with its analysis.
           helm template devopspro deploy/helm/devopspro -f deploy/environments/prod/values.yaml \
             | grep -q '^kind: AnalysisTemplate' || { echo "prod: no AnalysisTemplate"; exit 1; }
-          cat deploy/argocd/*.yaml deploy/argocd/platform/*.yaml | kc
+          for f in deploy/argocd/*.yaml deploy/argocd/platform/*.yaml; do kc < "$f"; done
       - name: k3s node bootstrap script
         run: |
           # Render the user-data template with dummy values and syntax-check it.
