@@ -2,8 +2,8 @@
 environment: dev
 logLevel: DEBUG
 image:
-  tag: "latest"
-  digest: ""
+  tag: "sha-20cf5f9e4d1ac8666edca1299c28e76ddccf5285"
+  digest: "sha256:6f88487967351e62caf08e7eda65c90c5336f3ac6b900787ed77e496714f4993"
 autoscaling: {enabled: false}
 replicaCount: 1
 podDisruptionBudget: {enabled: false}
