@@ -10,7 +10,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 COPY pyproject.toml ./
 COPY src ./src
-RUN pip install .
+RUN pip install . \
+ # pip is not needed at runtime and vendors its own (often vulnerable) libraries.
+ && pip uninstall -y pip
 
 # ---------- Runtime stage: minimal, non-root ----------
 FROM python:3.13-slim AS runtime
@@ -31,7 +33,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     APP_GIT_SHA=${GIT_SHA}
 
 RUN groupadd --system --gid 10001 app \
- && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+ && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+ # Drop the base image's pip/ensurepip: no package installs happen at runtime.
+ && rm -rf /usr/local/bin/pip* /usr/local/lib/python3*/site-packages/pip* /usr/local/lib/python3*/ensurepip
 
 COPY --from=builder /opt/venv /opt/venv
 
