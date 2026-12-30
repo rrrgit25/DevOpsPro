@@ -62,6 +62,8 @@ See [docs/architecture.md](docs/architecture.md) and [docs/runbook.md](docs/runb
 1. **State bucket:** `terraform -chdir=infra/terraform/bootstrap apply -var state_bucket_name=<unique-name>`
 2. **Infra:** `cd infra/terraform/environments/dev && terraform init -backend-config=backend.hcl && terraform apply`
    (copy the `*.example` files first). Apply dev before prod: dev creates the account's GitHub OIDC provider.
+   The EKS API is **private by default**. Use a VPN, bastion or SSM for `kubectl`, or set
+   `endpoint_public_access = true` with specific `endpoint_public_access_cidrs`.
 3. **GitHub settings:**
    - Repository variables: `AWS_REGION`, `TF_STATE_BUCKET`, `AWS_TERRAFORM_ROLE_ARN`
    - Environments: `dev`, `staging`, `prod` (required reviewers), `dev-plan`, `prod-plan`

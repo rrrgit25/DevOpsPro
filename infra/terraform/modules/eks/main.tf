@@ -8,8 +8,9 @@ module "eks" {
   vpc_id     = var.vpc_id
   subnet_ids = var.subnet_ids
 
+  endpoint_private_access      = true
   endpoint_public_access       = var.endpoint_public_access
-  endpoint_public_access_cidrs = var.endpoint_public_access_cidrs
+  endpoint_public_access_cidrs = var.endpoint_public_access ? var.endpoint_public_access_cidrs : null
 
   enable_cluster_creator_admin_permissions = true
   enabled_log_types                        = ["api", "audit", "authenticator"]

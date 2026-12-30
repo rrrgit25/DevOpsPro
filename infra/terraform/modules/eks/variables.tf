@@ -16,14 +16,19 @@ variable "subnet_ids" {
 }
 
 variable "endpoint_public_access" {
-  type    = bool
-  default = true
+  type        = bool
+  default     = false
+  description = "Private by default: Argo CD runs in-cluster, so CI never needs the API. Reach it via VPN/SSM."
 }
 
 variable "endpoint_public_access_cidrs" {
   type        = list(string)
-  default     = ["0.0.0.0/0"]
-  description = "Restrict to office/VPN CIDRs in real deployments"
+  default     = []
+  description = "Required when endpoint_public_access = true; office/VPN CIDRs only"
+  validation {
+    condition     = !contains(var.endpoint_public_access_cidrs, "0.0.0.0/0")
+    error_message = "Do not expose the EKS API to 0.0.0.0/0; list specific CIDRs."
+  }
 }
 
 variable "instance_types" {
