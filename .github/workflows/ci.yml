@@ -175,14 +175,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Check out the branch tip, not the triggering SHA: main may have moved on.
       - uses: actions/checkout@v7
+        with: {ref: main}
       - name: Pin dev to the new immutable digest
         env:
           DIGEST: ${{ needs.image.outputs.digest }}
         run: |
-          sed -i -E "s|^  digest: .*|  digest: \"${DIGEST}\"|; s|^  tag: .*|  tag: \"sha-${GITHUB_SHA}\"|" \
-            deploy/environments/dev/values.yaml
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "deploy(dev): ${GITHUB_SHA::7} [skip ci]" || echo "nothing to commit"
-          git push
+          f=deploy/environments/dev/values.yaml
+          sed -i -E "s|^  digest: .*|  digest: \"${DIGEST}\"|; s|^  tag: .*|  tag: \"sha-${GITHUB_SHA}\"|" "$f"
+          git commit -am "deploy(dev): ${GITHUB_SHA::7} [skip ci]" || { echo "nothing to commit"; exit 0; }
+          # Retry on races with other pushes to main (runs are serialized by `concurrency`).
+          for i in 1 2 3 4 5; do
+            git push && exit 0
+            echo "push rejected, rebasing (attempt $i)"
+            git pull --rebase origin main
+          done
+          exit 1
