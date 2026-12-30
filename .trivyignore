@@ -1,7 +1,7 @@
 # Accepted risks. Every entry needs a justification and an owner; review quarterly.
 
-# EKS node security group allows all egress. Nodes must reach ECR/GHCR, AWS APIs and
-# OS mirrors through the NAT gateway. Pod-level egress is restricted by the chart's
+# The k3s node's security group allows all egress. It must reach GHCR/Docker Hub, GitHub
+# (Argo CD), SSM and OS mirrors directly (no NAT on the free setup). Pod egress is restricted by the chart's
 # NetworkPolicy (DNS only). Owner: @rrrgit25
 AVD-AWS-0104
 AWS-0104

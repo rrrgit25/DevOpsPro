@@ -1,19 +1,19 @@
-# Cluster-wide tooling for the prod (management) cluster. Broader rights than the app
-# project, so it is a separate AppProject and limited to its own namespaces.
+# Cluster add-ons. Broader rights than the app project, so they get their own AppProject,
+# limited to their own namespaces.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: platform
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"   # projects before the apps that use them
 spec:
-  description: Platform tooling (Spinnaker, monitoring)
+  description: Platform add-ons (Argo Rollouts, Prometheus)
   sourceRepos:
-    - https://github.com/rrrgit25/DevOpsPro.git
+    - https://argoproj.github.io/argo-helm
     - https://prometheus-community.github.io/helm-charts
   destinations:
-    - {server: https://kubernetes.default.svc, namespace: spinnaker-operator}
-    - {server: https://kubernetes.default.svc, namespace: spinnaker}
+    - {server: https://kubernetes.default.svc, namespace: argo-rollouts}
     - {server: https://kubernetes.default.svc, namespace: monitoring}
-    - {server: https://kubernetes.default.svc, namespace: kube-system}
   clusterResourceWhitelist:
     - {group: "*", kind: "*"}

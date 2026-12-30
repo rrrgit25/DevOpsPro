@@ -7,3 +7,10 @@ image:
 autoscaling: {enabled: false}
 replicaCount: 1
 podDisruptionBudget: {enabled: false}
+# All three environments share one 2 GB Free Tier node: keep requests small.
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {memory: 128Mi}
+ingress:
+  enabled: true
+  host: dev.devopspro.localhost

@@ -52,25 +52,25 @@ jobs:
       - uses: terraform-linters/setup-tflint@v6
       - run: tflint --recursive --chdir infra/terraform
       - uses: azure/setup-helm@v5
-      - name: helm lint + kubeconform (apps and platform)
+      - name: helm lint + kubeconform (apps and Argo CD)
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
           kc() { ./kubeconform -strict -summary -ignore-missing-schemas -schema-location default \
                    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'; }
           for env in deploy/environments/*; do
             helm lint deploy/helm/devopspro -f "$env/values.yaml"
-            helm template devopspro deploy/helm/devopspro -f "$env/values.yaml" | kc
+            helm template devopspro deploy/helm/devopspro -n "devopspro-$(basename "$env")" -f "$env/values.yaml" | kc
           done
-          # The canary variant Spinnaker bakes in prod.
-          helm template devopspro-canary deploy/helm/devopspro -f deploy/environments/prod/values.yaml \
-            --set canary.enabled=true --set canary.stableReleaseName=devopspro | kc
-          for k in deploy/platform/*/; do kubectl kustomize "$k" | kc; done
-      - name: Spinnaker pipelines-as-code
+          # Prod must render as an Argo Rollouts canary with its analysis.
+          helm template devopspro deploy/helm/devopspro -f deploy/environments/prod/values.yaml \
+            | grep -q '^kind: AnalysisTemplate' || { echo "prod: no AnalysisTemplate"; exit 1; }
+          cat deploy/argocd/*.yaml deploy/argocd/platform/*.yaml | kc
+      - name: k3s node bootstrap script
         run: |
-          for f in deploy/platform/spinnaker/pipelines/*.json; do jq empty "$f"; done
-          jq -e '.triggers[0].pipeline == input.id' \
-            deploy/platform/spinnaker/pipelines/deploy-prod.json deploy/platform/spinnaker/pipelines/deploy-staging.json
-          python -m py_compile deploy/platform/spinnaker/pipelines/sync.py
+          # Render the user-data template with dummy values and syntax-check it.
+          sed -E 's/\$\{[a-z_]+\}/x/g' infra/terraform/modules/k3s-host/user-data.sh.tftpl > /tmp/user-data.sh
+          bash -n /tmp/user-data.sh
+          shellcheck -S warning /tmp/user-data.sh .github/scripts/*.sh
       - name: Trivy misconfiguration scan (Terraform, Helm, Dockerfile)
         uses: aquasecurity/trivy-action@v0.36.0
         with:

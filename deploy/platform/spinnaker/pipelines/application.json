@@ -1,9 +1,0 @@
-{
-  "name": "devopspro",
-  "email": "devopspro-owners@example.com",
-  "description": "DevOpsPro reference service",
-  "cloudProviders": "kubernetes",
-  "repoType": "github",
-  "repoProjectKey": "rrrgit25",
-  "repoSlug": "DevOpsPro"
-}

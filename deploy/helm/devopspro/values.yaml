@@ -12,7 +12,7 @@ logLevel: INFO
 
 serviceAccount:
   create: true
-  annotations: {}   # e.g. eks.amazonaws.com/role-arn for IRSA
+  annotations: {}
 
 service:
   type: ClusterIP
@@ -20,11 +20,10 @@ service:
 
 ingress:
   enabled: false
-  className: nginx
+  className: traefik   # bundled with k3s
   host: devopspro.example.com
-  tls: true
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt
+  tls: false         # no cert-manager/DNS on the free setup; set true with your own issuer
+  annotations: {}
 
 resources:
   requests: {cpu: 100m, memory: 128Mi}
@@ -42,8 +41,8 @@ podDisruptionBudget:
 
 networkPolicy:
   enabled: true
-  # Namespaces allowed to reach the service (ingress controller, monitoring).
-  allowedNamespaces: [ingress-nginx, monitoring]
+  # Namespaces allowed to reach the service: kube-system (k3s Traefik ingress), monitoring.
+  allowedNamespaces: [kube-system, monitoring]
 
 serviceMonitor:
   enabled: false   # requires the Prometheus Operator CRDs
@@ -52,14 +51,21 @@ serviceMonitor:
 prometheusRule:
   enabled: false
 
-# Set by Spinnaker's canary stage: renders only a small Deployment whose pods join the
-# stable Service (selected by name + instance), labelled track=canary for Kayenta.
-canary:
+# Argo Rollouts canary instead of a Deployment (needs the Argo Rollouts controller + CRDs).
+rollout:
   enabled: false
-  replicas: 1
-  stableReleaseName: ""   # e.g. "devopspro" when the canary release is "devopspro-canary"
+  steps:
+    - setWeight: 50          # with 2 replicas: 1 canary pod next to 1 stable pod
+    - pause: {duration: 5m}  # background analysis runs meanwhile
+    - setWeight: 100
+  analysis:
+    enabled: true
+    prometheusAddress: http://prometheus-server.monitoring.svc
+    interval: 1m
+    maxErrorRatio: 0.05
+    maxP95Seconds: 0.3     # matches the SLO in files/alerts.yml (p95 < 300ms)
 
-# helm test pod. Disable where manifests are rendered with `helm template` (Spinnaker bake).
+# helm test pod (Argo CD does not run Helm test hooks).
 tests:
   enabled: true
 

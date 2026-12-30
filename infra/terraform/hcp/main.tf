@@ -15,16 +15,20 @@ locals {
       assessments = true
     }
     prod = {
-      description = "Production - plans need manual confirmation; drift detection on"
+      description = "Production - plans need manual confirmation"
       auto_apply  = false
       assessments = true
     }
   }
 
-  # Projects that need AWS credentials (platform hosts the Spinnaker workspace).
-  aws_projects = toset(concat(keys(local.environments), ["platform"]))
+  # Only the platform project touches AWS (the shared Free Tier k3s node). Environment
+  # workspaces manage GitHub deployment environments and need no AWS access at all.
+  aws_projects = toset(["platform"])
 
-  module_triggers = ["infra/terraform/modules/network/**", "infra/terraform/modules/eks/**"]
+  # Whether an optional secret was supplied is not itself secret.
+  has_github_token  = nonsensitive(var.workspace_github_token != null)
+  has_budget_email  = nonsensitive(var.budget_alert_email != null)
+  has_jules_api_key = nonsensitive(var.jules_api_key != null)
 }
 
 # ---------------------------------------------------------------- organization
@@ -62,7 +66,7 @@ resource "tfe_project" "env" {
 resource "tfe_project" "platform" {
   organization = local.org
   name         = "devopspro-platform"
-  description  = "Shared tooling (Spinnaker) and HCP Terraform self-management"
+  description  = "Shared Free Tier k3s cluster and HCP Terraform self-management"
 }
 
 locals {
@@ -88,7 +92,7 @@ resource "tfe_workspace" "env" {
   terraform_version = var.terraform_version
   auto_apply        = each.value.auto_apply
   queue_all_runs    = false
-  trigger_patterns  = concat(["infra/terraform/environments/${each.key}/**"], local.module_triggers)
+  trigger_patterns  = ["infra/terraform/environments/${each.key}/**", "infra/terraform/modules/github-environment/**"]
   tag_names         = ["devopspro", each.key]
 
   vcs_repo {
@@ -98,16 +102,16 @@ resource "tfe_workspace" "env" {
   }
 }
 
-resource "tfe_workspace" "spinnaker" {
+resource "tfe_workspace" "cluster" {
   organization      = local.org
   project_id        = tfe_project.platform.id
-  name              = "devopspro-spinnaker"
-  description       = "Spinnaker AWS resources (S3, KMS, IAM, EKS access)"
-  working_directory = "infra/terraform/platform/spinnaker"
+  name              = "devopspro-cluster"
+  description       = "Free Tier k3s node shared by dev/staging/prod, plus the AWS budget alarm"
+  working_directory = "infra/terraform/platform/cluster"
   terraform_version = var.terraform_version
   auto_apply        = false
   queue_all_runs    = false
-  trigger_patterns  = ["infra/terraform/platform/spinnaker/**", "infra/terraform/modules/spinnaker/**"]
+  trigger_patterns  = ["infra/terraform/platform/cluster/**", "infra/terraform/modules/k3s-host/**"]
   tag_names         = ["devopspro", "platform"]
 
   vcs_repo {
@@ -130,14 +134,13 @@ resource "tfe_workspace_settings" "env" {
   for_each            = local.environments
   workspace_id        = tfe_workspace.env[each.key].id
   execution_mode      = "remote"
-  assessments_enabled = each.value.assessments
-  # Only staging/prod share state, and only with the Spinnaker workspace.
-  remote_state_consumer_ids = contains(["staging", "prod"], each.key) ? [tfe_workspace.spinnaker.id] : []
+  assessments_enabled = var.enable_assessments && each.value.assessments
 }
 
-resource "tfe_workspace_settings" "spinnaker" {
-  workspace_id   = tfe_workspace.spinnaker.id
-  execution_mode = "remote"
+resource "tfe_workspace_settings" "cluster" {
+  workspace_id        = tfe_workspace.cluster.id
+  execution_mode      = "remote"
+  assessments_enabled = var.enable_assessments
 }
 
 resource "tfe_workspace_settings" "hcp" {
@@ -145,18 +148,38 @@ resource "tfe_workspace_settings" "hcp" {
   execution_mode = "local"
 }
 
-resource "tfe_variable" "spinnaker_org" {
-  workspace_id = tfe_workspace.spinnaker.id
+resource "tfe_variable" "budget_email" {
+  count        = local.has_budget_email ? 1 : 0
+  workspace_id = tfe_workspace.cluster.id
   category     = "terraform"
-  key          = "tfc_organization"
-  value        = local.org
+  key          = "budget_alert_email"
+  value        = var.budget_alert_email
+  sensitive    = true
 }
 
-# Re-plan Spinnaker access whenever a target cluster changes.
-resource "tfe_run_trigger" "spinnaker" {
-  for_each      = toset(["staging", "prod"])
-  workspace_id  = tfe_workspace.spinnaker.id
-  sourceable_id = tfe_workspace.env[each.key].id
+# ---------------------------------------------------------------- GitHub token for environment workspaces
+# A fine-grained PAT limited to this repository with "Environments: read and write" and
+# "Variables: read and write". Stored once, attached to the three environment projects.
+resource "tfe_variable_set" "github" {
+  count        = local.has_github_token ? 1 : 0
+  organization = local.org
+  name         = "devopspro-github"
+  description  = "GitHub token for managing deployment environments"
+}
+
+resource "tfe_project_variable_set" "github" {
+  for_each        = local.has_github_token ? tfe_project.env : {}
+  project_id      = each.value.id
+  variable_set_id = tfe_variable_set.github[0].id
+}
+
+resource "tfe_variable" "github_token" {
+  count           = local.has_github_token ? 1 : 0
+  variable_set_id = tfe_variable_set.github[0].id
+  category        = "env"
+  key             = "GITHUB_TOKEN"
+  value           = var.workspace_github_token
+  sensitive       = true
 }
 
 # ---------------------------------------------------------------- AWS dynamic credentials (OIDC)
@@ -179,7 +202,7 @@ data "aws_iam_policy_document" "trust" {
       variable = "app.terraform.io:aud"
       values   = ["aws.workload.identity"]
     }
-    # Scoped to one project and one run phase: dev runs can never assume prod roles.
+    # Scoped to one project and one run phase (plan roles are read-only).
     condition {
       test     = "StringLike"
       variable = "app.terraform.io:sub"
@@ -290,7 +313,7 @@ resource "github_issue_label" "jules" {
 }
 
 resource "github_actions_secret" "jules_api_key" {
-  count           = var.jules_api_key == null ? 0 : 1
+  count           = local.has_jules_api_key ? 1 : 0
   repository      = var.github_repo
   secret_name     = "JULES_API_KEY"
   plaintext_value = var.jules_api_key

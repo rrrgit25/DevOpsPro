@@ -1,11 +1,14 @@
+# HCP Terraform: org -> project "devopspro-prod" -> workspace "devopspro-prod".
+# Prod: release tags only, and a maintainer must approve (then an Argo Rollouts canary).
+# The organization comes from TF_CLOUD_ORGANIZATION (set by HCP Terraform during remote runs).
+# Costs nothing: the environment's workload runs as a namespace on the shared k3s node
+# (infra/terraform/platform/cluster); this workspace owns its GitHub deployment environment.
 terraform {
   required_version = ">= 1.10"
   required_providers {
-    aws = { source = "hashicorp/aws", version = "~> 6.0" }
+    github = { source = "integrations/github", version = "~> 6.13" }
   }
 
-  # State and runs live in HCP Terraform: org -> project "devopspro-prod" -> workspace "devopspro-prod".
-  # The organization comes from TF_CLOUD_ORGANIZATION (set by HCP Terraform during remote runs).
   cloud {
     workspaces {
       name = "devopspro-prod"
@@ -13,40 +16,32 @@ terraform {
   }
 }
 
-# Credentials: HCP Terraform dynamic provider credentials (OIDC) - see infra/terraform/hcp.
-provider "aws" {
-  region = var.region
-  default_tags {
-    tags = local.tags
+variable "github_owner" {
+  type    = string
+  default = "rrrgit25"
+}
+
+variable "github_repo" {
+  type    = string
+  default = "DevOpsPro"
+}
+
+provider "github" { # GITHUB_TOKEN comes from the project's variable set (infra/terraform/hcp)
+  owner = var.github_owner
+}
+
+data "github_user" "owner" {
+  username = var.github_owner
+}
+
+module "environment" {
+  source            = "../../modules/github-environment"
+  repository        = var.github_repo
+  environment       = "prod"
+  tag_patterns      = ["v*.*.*"]
+  reviewer_user_ids = [tonumber(data.github_user.owner.id)]
+  variables = {
+    NAMESPACE = "devopspro-prod"
+    APP_URL   = "http://devopspro.localhost:8080"
   }
-}
-
-locals {
-  name = "devopspro-prod"
-  tags = {
-    Project     = "devopspro"
-    Environment = "prod"
-    ManagedBy   = "terraform"
-  }
-}
-
-module "network" {
-  source             = "../../modules/network"
-  name               = local.name
-  cidr               = "10.20.0.0/16"
-  single_nat_gateway = false
-  tags               = local.tags
-}
-
-module "eks" {
-  source         = "../../modules/eks"
-  cluster_name   = local.name
-  vpc_id         = module.network.vpc_id
-  subnet_ids     = module.network.private_subnet_ids
-  instance_types = ["m6i.large"]
-  capacity_type  = "ON_DEMAND"
-  min_size       = 3
-  max_size       = 10
-  desired_size   = 3
-  tags           = local.tags
 }

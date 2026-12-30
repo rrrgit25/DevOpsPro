@@ -1,6 +1,6 @@
-# Argo CD (dev cluster) owns dev only: CI commits the new digest, Argo CD syncs it.
-# Staging and prod are released by Spinnaker (deploy/platform/spinnaker) with a manual
-# judgment and Kayenta canary analysis. Add more envs here to move them back to GitOps.
+# One Application per folder in deploy/environments (dev, staging, prod), each in its own
+# namespace on the shared k3s node. Git is the only way in: CI pins dev on every merge, the
+# Release workflow pins staging (tag) and prod (after approval). Prod is an Argo Rollouts canary.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -13,7 +13,7 @@ spec:
         repoURL: https://github.com/rrrgit25/DevOpsPro.git
         revision: main
         directories:
-          - path: deploy/environments/dev
+          - path: deploy/environments/*
   template:
     metadata:
       name: 'devopspro-{{.path.basename}}'
@@ -32,7 +32,8 @@ spec:
         namespace: 'devopspro-{{.path.basename}}'
       syncPolicy:
         automated: {prune: true, selfHeal: true}
-        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        # Rollout CRDs may not exist yet on first boot: skip dry-run and keep retrying.
+        syncOptions: [CreateNamespace=true, ServerSideApply=true, SkipDryRunOnMissingResource=true]
         retry:
-          limit: 5
+          limit: 20
           backoff: {duration: 10s, factor: 2, maxDuration: 3m}

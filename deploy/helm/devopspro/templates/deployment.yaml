@@ -1,32 +1,57 @@
+{{- /* Argo Rollouts canary (prod) or a plain rolling Deployment (dev, staging). */ -}}
+{{- if .Values.rollout.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ include "devopspro.fullname" . }}
   labels:
     {{- include "devopspro.labels" . | nindent 4 }}
-    track: {{ include "devopspro.track" . }}
 spec:
-  {{- if .Values.canary.enabled }}
-  replicas: {{ .Values.canary.replicas }}
-  {{- else if not .Values.autoscaling.enabled }}
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   revisionHistoryLimit: 5
   strategy:
+    {{- if .Values.rollout.enabled }}
+    # No traffic router: the canary's share of traffic is its share of pods behind the Service.
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      {{- if .Values.rollout.analysis.enabled }}
+      # Runs from the first step until the rollout completes; a failed measurement aborts
+      # the rollout and Argo Rollouts scales the stable ReplicaSet back up (automatic rollback).
+      analysis:
+        templates:
+          - templateName: {{ include "devopspro.fullname" . }}-slo
+        startingStep: 1
+        args:
+          - name: namespace
+            value: {{ .Release.Namespace }}
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+      {{- end }}
+      steps: {{- toYaml .Values.rollout.steps | nindent 8 }}
+    {{- else }}
     type: RollingUpdate
     rollingUpdate: {maxSurge: 25%, maxUnavailable: 0}
+    {{- end }}
   selector:
-    matchLabels: {{- include "devopspro.podSelectorLabels" . | nindent 6 }}
+    matchLabels: {{- include "devopspro.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "devopspro.podSelectorLabels" . | nindent 8 }}
+      labels: {{- include "devopspro.selectorLabels" . | nindent 8 }}
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
         prometheus.io/path: /metrics
         {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
     spec:
-      serviceAccountName: {{ include "devopspro.baseName" . }}
+      serviceAccountName: {{ include "devopspro.fullname" . }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       securityContext:

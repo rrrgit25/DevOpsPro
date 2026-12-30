@@ -47,6 +47,12 @@ variable "apply_role_policy_arns" {
   description = "Policies for the apply-phase role. Narrow these for production estates."
 }
 
+variable "enable_assessments" {
+  type        = bool
+  default     = false
+  description = "Drift detection on staging/prod/cluster. Needs a paid HCP Terraform plan; off to stay on Free."
+}
+
 variable "enable_teams" {
   type        = bool
   default     = false
@@ -58,4 +64,18 @@ variable "jules_api_key" {
   default     = null
   sensitive   = true
   description = "Jules API key (jules.google.com/settings#api); stored as a GitHub Actions secret"
+}
+
+variable "workspace_github_token" {
+  type        = string
+  default     = null
+  sensitive   = true
+  description = "Fine-grained PAT (this repo: Environments + Variables read/write) for environment workspaces"
+}
+
+variable "budget_alert_email" {
+  type        = string
+  default     = null
+  sensitive   = true
+  description = "Email for the AWS budget alarm in the cluster workspace"
 }

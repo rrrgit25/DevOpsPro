@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn DevOps with DevOpsPro</title>
+<meta name="claude:search" content="A training guide to DevOps practices, taught through one working reference project: a commit travels through code, build, test, security scanning, release, GitOps deployment, canary analysis and monitoring. Interactive pipeline you can step through, diagrams of GitOps, canary releases and Terraform workspaces, an error budget calculator, exercises and a glossary. Similar to a course handbook or study guide for CI/CD, Kubernetes, Terraform and SRE.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#eef7f2);--mute:light-dark(#4a4f4c,#a9bdb2);
+--em:light-dark(#00a86b,#2fd393);--emd:light-dark(#007a4e,#2fd393);--pink:light-dark(#ffd6e0,#3a1d27);--pinkink:light-dark(#6b1430,#ffd6e0);
+--line:light-dark(#d9dedb,#1f3a2d);--panel:light-dark(#f3f7f5,#0a2218);--code:light-dark(#0b0b0b,#000)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+h1,h2,h3{line-height:1.08;margin:0 0 .5em;font-weight:800;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:19px;margin-top:1.2em}
+p,li{max-width:70ch}p{margin:.4em 0 .9em}
+a{color:var(--emd)}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+code{font:14px ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--panel);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);color:#e9f5ee;padding:14px 16px;border-radius:8px;font:13.5px/1.5 ui-monospace,Consolas,monospace;margin:0}
+pre code{background:none;padding:0;color:inherit}
+.scroll{overflow-x:auto}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;text-decoration:none;color:var(--ink);padding:8px 12px;border-radius:999px;font-size:14.5px;font-weight:500}
+nav a:hover{background:var(--panel)}
+@media(max-width:900px){nav.scroll{position:static}}
+header.band{background:var(--em);color:#fff;padding-bottom:0}
+:root[data-theme=dark] header.band,:root:not([data-theme]) header.band{background:light-dark(#00a86b,#063b26)}
+header p.lede{font-size:19px;max-width:62ch;color:#f0fff8}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0;margin-top:24px;background:var(--bg);color:var(--ink);border-radius:14px 14px 0 0;overflow:hidden}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.track{padding:22px 20px;background:var(--pink);color:var(--pinkink)}
+.track h3{margin:0 0 12px;color:var(--pinkink)}
+.stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;position:relative}
+@media(max-width:520px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stages button{font:600 14.5px "Schibsted Grotesk",sans-serif;min-height:64px;border:2px solid var(--pinkink);background:transparent;color:var(--pinkink);border-radius:10px;cursor:pointer;padding:8px 6px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.stages button small{font-weight:400;font-size:13px;opacity:.85}
+.stages button[aria-pressed=true]{background:var(--pinkink);color:var(--pink)}
+.stages button.done{border-style:dashed}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.btn{font:700 15px "Schibsted Grotesk",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.alt{background:transparent;color:inherit;border:2px solid currentColor}
+.loopnote{font-size:14px;margin:12px 0 0}
+.detail{padding:22px 22px 26px}
+.detail h3{margin-top:0;font-size:24px}
+.detail dl{margin:0;display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr);gap:6px 12px;font-size:15px}
+.detail dt{font-weight:700;color:var(--emd)}.detail dd{margin:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 40px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px 32px}
+section.band:nth-of-type(even){background:var(--panel)}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;color:var(--emd);line-height:1}
+.fig{margin:18px 0 0}.fig svg{width:100%;height:auto;max-width:900px;display:block;color:var(--ink)}
+figcaption{font-size:14.5px;color:var(--mute);margin-top:8px;max-width:75ch}
+.rows{display:grid;gap:10px;margin-top:12px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;align-items:center}
+.bar{height:28px;background:var(--em);border-radius:4px;color:#fff;font-size:13.5px;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden}
+.bar.pk{background:var(--pinkink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;padding:12px 0 12px 52px;position:relative;border-bottom:1px solid var(--line);max-width:none}
+.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:36px;height:36px;border-radius:50%;background:var(--em);color:#fff;font-weight:800;display:grid;place-items:center}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;margin:14px 0 18px}
+label{font-weight:700;font-size:14.5px;display:block;margin-bottom:4px}
+input[type=number]{font:16px "Schibsted Grotesk",sans-serif;width:100%;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:18px;margin-bottom:16px}
+.out div span{display:block;font-size:14.5px;color:var(--mute)}
+.copyhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 6px}
+.copyhead strong{font-size:14.5px}
+.copy{font:600 13.5px "Schibsted Grotesk",sans-serif;min-height:36px;padding:0 12px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.callout{background:var(--pink);color:var(--pinkink);padding:16px 18px;border-radius:10px;margin:16px 0}
+.callout p{margin:.2em 0}
+dl.gl{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:8px 18px;margin:0}
+dl.gl dt{font-weight:700}dl.gl dd{margin:0}
+@media(max-width:600px){dl.gl,.detail dl{grid-template-columns:minmax(0,1fr)}dl.gl dd{margin-bottom:8px}.row{grid-template-columns:minmax(0,1fr)}table{font-size:13.5px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:700;white-space:normal}.stack td:empty{display:none}}
+footer{font-size:14.5px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <h1>DevOps is one feedback loop: change small, ship safely, learn fast</h1>
+  <p class="lede">This guide follows a single commit through the DevOpsPro project, from an idea to production and back to the next idea. Step through the pipeline below, then read each section for the why, the how, and the exact file in the repo where it happens.</p>
+  <div class="hero" id="pipeline">
+   <div class="track">
+    <h3>The delivery pipeline: pick a stage or run a commit through it</h3>
+    <div class="stages" id="stages" role="group" aria-label="Pipeline stages"></div>
+    <div class="ctl">
+     <button class="btn" id="run" type="button">Run a commit through</button>
+     <button class="btn alt" id="next" type="button">Next stage</button>
+    </div>
+    <p class="loopnote">Monitoring feeds back into planning: that arrow from the last stage to the first is the whole point of DevOps.</p>
+   </div>
+   <div class="detail" id="detail" aria-live="polite"></div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#culture">Culture and metrics</a><a href="#source">Source control</a><a href="#ci">Continuous integration</a><a href="#security">DevSecOps</a><a href="#containers">Containers</a><a href="#kubernetes">Kubernetes</a><a href="#gitops">GitOps</a><a href="#delivery">Progressive delivery</a><a href="#iac">Infrastructure as code</a><a href="#observability">Observability and SLOs</a><a href="#cost">Cost</a><a href="#ai">AI agents</a><a href="#incidents">Incidents</a><a href="#path">Learning path</a><a href="#glossary">Glossary</a>
+</nav>
+
+<main>
+<section class="band" id="culture"><div class="wrap">
+ <h2>DevOps is measured by speed and stability together, never one alone</h2>
+ <div class="grid2">
+  <div>
+   <p>DevOps is a way of working where the people who build software also own how it is shipped and run. Tools follow from three ideas, often called <strong>the Three Ways</strong>:</p>
+   <ol>
+    <li><strong>Flow:</strong> make work move left to right quickly in small batches. Automate every repeatable step between a commit and production.</li>
+    <li><strong>Feedback:</strong> make problems visible right away: failing tests on the pull request, alerts tied to user impact, metrics on every deploy.</li>
+    <li><strong>Continual learning:</strong> run blameless postmortems, run experiments, and turn every incident into a fix in the system rather than a rule for people.</li>
+   </ol>
+   <p>The shorthand <strong>CALMS</strong> lists what has to change: Culture, Automation, Lean (small batches, limit work in progress), Measurement, Sharing.</p>
+  </div>
+  <div>
+   <h3 style="margin-top:0">DORA's four key metrics</h3>
+   <p>Research by the DORA program found that teams strong on these four are both faster and more stable. Two measure throughput, two measure stability. Rough "elite" levels from the DORA State of DevOps reports:</p>
+   <table class="stack">
+    <thead><tr><th>Metric</th><th>What it asks</th><th>Elite, about</th></tr></thead>
+    <tbody>
+     <tr><td>Deployment frequency</td><td>How often do you ship to production?</td><td>On demand, many a day</td></tr>
+     <tr><td>Lead time for changes</td><td>Commit to running in production?</td><td>Under a day</td></tr>
+     <tr><td>Change failure rate</td><td>Share of deploys that cause a failure</td><td>About 5%</td></tr>
+     <tr><td>Recovery time</td><td>Time to restore after a failed deploy</td><td>Under an hour</td></tr>
+    </tbody>
+   </table>
+   <p style="font-size:14.5px;color:var(--mute)">In DevOpsPro, every merge reaches dev in minutes (frequency, lead time), the canary and SLO alerts catch bad changes (failure rate), and a git revert restores the previous digest (recovery time).</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="source"><div class="wrap">
+ <h2>Everything lives in Git, and every change goes through a pull request</h2>
+ <div class="grid3">
+  <div><h3>Trunk-based development</h3><p>Short-lived branches merged into <code>main</code> within a day or two. Long-lived branches hide integration problems until they are expensive. <code>main</code> must always be releasable.</p></div>
+  <div><h3>Pull requests as the gate</h3><p>CI runs on every PR. <code>.github/CODEOWNERS</code> forces review on infrastructure, workflows and prod values. Branch protection makes the checks required.</p></div>
+  <div><h3>Shift checks left</h3><p><code>.pre-commit-config.yaml</code> runs formatters, linters and a secret scan before a commit even exists, so CI failures are rare and cheap.</p></div>
+  <div><h3>Everything as code</h3><p>App, Dockerfile, Helm chart, Argo CD apps, Terraform, alerts, dashboards and the runbook are all files in one repo. Reviewing a change to any of them works the same way.</p></div>
+  <div><h3>Small, focused commits</h3><p>One concern per PR keeps reviews fast and rollbacks precise. Conventional messages (<code>feat:</code>, <code>fix:</code>, <code>deploy(dev):</code>) make history searchable.</p></div>
+  <div><h3>Dependencies stay fresh</h3><p><code>.github/dependabot.yml</code> opens PRs for Python packages, the base image, GitHub Actions and Terraform providers, so updates come in small steps.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="ci"><div class="wrap">
+ <h2>Continuous integration proves every change before anyone depends on it</h2>
+ <div class="grid2">
+  <div>
+   <p>CI is the habit of merging often and letting automation decide whether a change is safe. The rule: <strong>a red build is fixed before anything else</strong>. DevOpsPro's <code>.github/workflows/ci.yml</code> runs these gates in parallel, then builds only if all pass:</p>
+   <table class="stack">
+    <thead><tr><th>Gate</th><th>Tool</th><th>Catches</th></tr></thead>
+    <tbody>
+     <tr><td>Lint and format</td><td>ruff</td><td>Style drift, likely bugs</td></tr>
+     <tr><td>Types</td><td>mypy --strict</td><td>Wrong types before runtime</td></tr>
+     <tr><td>Tests</td><td>pytest, 85% coverage floor</td><td>Broken behaviour</td></tr>
+     <tr><td>IaC</td><td>terraform validate, tflint, helm lint, kubeconform</td><td>Invalid infra and manifests</td></tr>
+     <tr><td>Smoke test</td><td>the built container, curl /readyz</td><td>An image that will not start</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <div>
+   <h3 style="margin-top:0">The test pyramid</h3>
+   <p>Many fast, cheap tests at the bottom; few slow, broad ones at the top.</p>
+   <div class="rows">
+    <div class="row"><span>End-to-end</span><div class="bar pk" style="width:25%">smoke test</div></div>
+    <div class="row"><span>Integration</span><div class="bar" style="width:55%">HTTP tests via the test client</div></div>
+    <div class="row"><span>Unit</span><div class="bar" style="width:100%">pytest in app/tests, run on every PR</div></div>
+   </div>
+   <div class="copyhead"><strong>Run the same checks locally</strong><button class="copy" type="button" data-copy="c1">Copy</button></div>
+   <pre id="c1"><code>make install   # venv, dev deps, pre-commit hooks
+make ci        # lint, tests, helm template, terraform validate</code></pre>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="security"><div class="wrap">
+ <h2>Security is a set of automated gates, not a review at the end</h2>
+ <div class="grid2">
+  <div>
+   <p><strong>DevSecOps</strong> puts security checks in the same pipeline as tests, so a vulnerable change fails like a broken one. Each tool looks at a different layer:</p>
+   <table class="stack">
+    <thead><tr><th>Layer</th><th>Check</th><th>Tool here</th></tr></thead>
+    <tbody>
+     <tr><td>Your code</td><td>SAST: dangerous patterns</td><td>CodeQL, Bandit</td></tr>
+     <tr><td>Dependencies</td><td>SCA: known CVEs</td><td>pip-audit, Dependabot</td></tr>
+     <tr><td>Secrets</td><td>Keys or tokens in history</td><td>gitleaks (full history)</td></tr>
+     <tr><td>Infrastructure</td><td>Misconfigurations</td><td>Trivy config scan</td></tr>
+     <tr><td>Image</td><td>OS and library CVEs</td><td>Trivy image scan</td></tr>
+    </tbody>
+   </table>
+   <p>Accepted risks go in <code>.trivyignore</code> with a written reason and an owner, never silently.</p>
+  </div>
+  <div>
+   <h3 style="margin-top:0">Supply chain: prove what you ship</h3>
+   <p>Attackers increasingly target the build itself. DevOpsPro makes every image traceable:</p>
+   <ul>
+    <li><strong>SBOM:</strong> a list of every package inside the image.</li>
+    <li><strong>SLSA provenance:</strong> a signed statement of which workflow, commit and inputs built it.</li>
+    <li><strong>Keyless signing (cosign + Sigstore):</strong> the workflow's GitHub OIDC identity signs the image. No private key exists to leak.</li>
+    <li><strong>Verify before promote:</strong> <code>release.yml</code> runs <code>cosign verify</code> before a release tag is created.</li>
+    <li><strong>Deploy by digest:</strong> environments pin <code>sha256:…</code>, which cannot be moved the way a tag can.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="containers"><div class="wrap">
+ <h2>A good container image is small, immutable and runs with no privileges</h2>
+ <div class="grid2">
+  <div>
+   <p>A container packages the app with exactly the runtime it needs, so "works on my machine" becomes "works everywhere the image runs". The rules that matter, all applied in <code>app/Dockerfile</code>:</p>
+   <ul>
+    <li><strong>Multi-stage build:</strong> compile and install in a builder stage, copy only the result into a slim runtime stage.</li>
+    <li><strong>Non-root:</strong> runs as UID 10001. A compromised process cannot become root in the container.</li>
+    <li><strong>Read-only root filesystem</strong> and <strong>no Linux capabilities</strong>: the app can write only to <code>/tmp</code>.</li>
+    <li><strong>Nothing extra:</strong> even <code>pip</code> is removed from the runtime image, so its CVEs and its ability to install code go with it.</li>
+    <li><strong>Build once:</strong> the same image moves from dev to staging to prod. Only configuration differs.</li>
+   </ul>
+  </div>
+  <div>
+   <div class="copyhead"><strong>The pattern, simplified</strong><button class="copy" type="button" data-copy="c2">Copy</button></div>
+   <pre id="c2"><code>FROM python:3.15-slim AS build
+WORKDIR /src
+COPY . .
+RUN pip install --prefix=/install .
+
+FROM python:3.15-slim
+COPY --from=build /install /usr/local
+RUN pip uninstall -y pip    # nothing to install at runtime
+USER 10001
+EXPOSE 8000
+CMD ["uvicorn", "devopspro.main:app", "--host", "0.0.0.0"]</code></pre>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="kubernetes"><div class="wrap">
+ <h2>Kubernetes keeps the app in the state you declared, and Helm templates that state</h2>
+ <p>You declare what should run; Kubernetes controllers keep reconciling reality toward it. The Helm chart in <code>deploy/helm/devopspro</code> declares:</p>
+ <div class="grid3">
+  <div><h3>Three probes</h3><p><strong>Startup</strong> gives slow boots time. <strong>Liveness</strong> restarts a hung process. <strong>Readiness</strong> removes a pod from the Service until it can serve, so deploys never send traffic to a pod that is not ready.</p></div>
+  <div><h3>Requests and limits</h3><p>Requests tell the scheduler what a pod needs; the memory limit stops one pod starving the node. Essential here, where dev, staging and prod share one 2 GB node.</p></div>
+  <div><h3>Disruption budget</h3><p>A PodDisruptionBudget keeps at least one prod pod up during node maintenance or evictions.</p></div>
+  <div><h3>NetworkPolicy</h3><p>Default deny: pods accept traffic only from the ingress controller and Prometheus, and may only make DNS lookups. k3s enforces it.</p></div>
+  <div><h3>Pod security</h3><p>runAsNonRoot, seccomp RuntimeDefault, no privilege escalation, all capabilities dropped, service account token not mounted.</p></div>
+  <div><h3>Graceful shutdown</h3><p>A preStop pause lets endpoints update before SIGTERM, and the app finishes in-flight requests. Rolling updates then drop zero requests.</p></div>
+ </div>
+ <div class="copyhead"><strong>See what each environment renders</strong><button class="copy" type="button" data-copy="c3">Copy</button></div>
+ <pre id="c3"><code>helm template devopspro deploy/helm/devopspro -f deploy/environments/prod/values.yaml | less
+make kind-up   # run the chart in a local kind cluster, then helm test</code></pre>
+</div></section>
+
+<section class="band" id="gitops"><div class="wrap">
+ <h2>GitOps: the cluster pulls its desired state from Git, nobody pushes into it</h2>
+ <div class="grid2">
+  <div>
+   <p>With <strong>GitOps</strong>, Git is the single source of truth for what runs. An agent inside the cluster (Argo CD) keeps comparing the cluster with Git and fixes any difference. Four consequences:</p>
+   <ul>
+    <li><strong>No credentials to the cluster in CI.</strong> CI only commits a new image digest. The Kubernetes API is never exposed.</li>
+    <li><strong>Every deploy is a commit</strong>, so you get an audit trail, review and a one-command rollback (<code>git revert</code>).</li>
+    <li><strong>Drift heals itself.</strong> A manual <code>kubectl edit</code> is undone at the next sync (selfHeal), and deleted files are pruned.</li>
+    <li><strong>Rebuilding is trivial.</strong> A new node's first boot installs Argo CD and one root app, and everything else follows from Git.</li>
+   </ul>
+   <p>Files: <code>deploy/argocd/applicationset.yaml</code> generates one Application per folder in <code>deploy/environments/</code>.</p>
+  </div>
+  <figure class="fig">
+   <svg viewBox="0 0 520 300" role="img" aria-label="CI commits a digest to Git; Argo CD in the cluster pulls Git and applies it; CI never talks to the cluster.">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor">
+     <rect x="10" y="30" width="140" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+     <text x="80" y="58" text-anchor="middle" font-weight="700">CI workflow</text><text x="80" y="78" text-anchor="middle">build, sign, push</text>
+     <rect x="190" y="30" width="140" height="64" rx="10" fill="var(--em)" stroke="none"/>
+     <text x="260" y="58" text-anchor="middle" font-weight="700" fill="#fff">Git: main</text><text x="260" y="78" text-anchor="middle" fill="#fff">values.yaml digest</text>
+     <rect x="370" y="30" width="140" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+     <text x="440" y="58" text-anchor="middle" font-weight="700">GHCR</text><text x="440" y="78" text-anchor="middle">signed image</text>
+     <line x1="150" y1="62" x2="186" y2="62" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+     <text x="168" y="22" text-anchor="middle">commits</text>
+     <path d="M80 30 Q 260 -20 436 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+     <text x="260" y="12" text-anchor="middle">pushes image</text>
+     <rect x="150" y="170" width="220" height="110" rx="12" fill="none" stroke="currentColor" stroke-width="2"/>
+     <text x="260" y="194" text-anchor="middle" font-weight="700">k3s cluster</text>
+     <rect x="170" y="206" width="180" height="30" rx="6" fill="var(--pink)"/><text x="260" y="226" text-anchor="middle" fill="var(--pinkink)" font-weight="700">Argo CD</text>
+     <text x="260" y="262" text-anchor="middle">dev · staging · prod</text>
+     <line x1="240" y1="206" x2="240" y2="98" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+     <text x="232" y="150" text-anchor="end">polls, compares</text>
+     <line x1="350" y1="216" x2="436" y2="98" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+     <text x="404" y="168">pulls image</text>
+     <line x1="80" y1="98" x2="150" y2="200" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 5"/>
+     <text x="40" y="160">no access</text>
+     <line x1="100" y1="140" x2="120" y2="160" stroke="var(--pinkink)" stroke-width="3"/><line x1="120" y1="140" x2="100" y2="160" stroke="var(--pinkink)" stroke-width="3"/>
+    </g>
+   </svg>
+   <figcaption>Every arrow into the cluster starts inside it. CI only writes to Git and the registry, so a leaked CI token cannot change what runs.</figcaption>
+  </figure>
+ </div>
+</div></section>
+
+<section class="band" id="delivery"><div class="wrap">
+ <h2>Progressive delivery limits how many users a bad release can reach</h2>
+ <div class="grid2">
+  <div>
+   <p>A deployment strategy decides how old and new versions overlap. The further down this list, the smaller the blast radius of a bad change, and the more machinery you need:</p>
+   <div class="rows">
+    <div class="row"><span>Recreate</span><div class="bar pk" style="width:100%">all users hit downtime and the bug</div></div>
+    <div class="row"><span>Rolling update</span><div class="bar pk" style="width:75%">no downtime; bug spreads pod by pod</div></div>
+    <div class="row"><span>Blue/green</span><div class="bar pk" style="width:55%">instant switch and switch back; 2x capacity</div></div>
+    <div class="row"><span>Canary + analysis</span><div class="bar" style="width:30%">a slice of traffic, judged by metrics</div></div>
+   </div>
+   <p style="font-size:14.5px;color:var(--mute)">Bar length: share of users exposed to a bad release before anyone reacts (illustrative).</p>
+   <h3>How a release reaches prod here</h3>
+   <ol class="steps">
+    <li>Tag <code>v1.2.0</code> on a green <code>main</code> commit. <code>release.yml</code> verifies the signature and retags the same image.</li>
+    <li>The digest is pinned in <code>deploy/environments/staging</code>. Argo CD deploys it.</li>
+    <li>The job pauses on the <code>prod</code> GitHub environment until a maintainer approves.</li>
+    <li>The digest is pinned in prod. Argo Rollouts starts a canary: 1 of 2 pods runs the new version.</li>
+    <li>An AnalysisRun asks Prometheus every minute for the canary's 5xx ratio (≤ 5%) and p95 latency (≤ 300 ms).</li>
+    <li>Pass: promote to 100%. Fail: abort, and the stable version takes all traffic again, automatically.</li>
+   </ol>
+  </div>
+  <figure class="fig">
+   <svg viewBox="0 0 460 330" role="img" aria-label="The Service sends traffic to stable and canary pods; Prometheus measures the canary; the analysis promotes or rolls back.">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor">
+     <rect x="160" y="10" width="140" height="44" rx="10" fill="none" stroke="currentColor" stroke-width="2"/><text x="230" y="37" text-anchor="middle" font-weight="700">Service</text>
+     <rect x="40" y="110" width="150" height="60" rx="10" fill="none" stroke="currentColor" stroke-width="2"/><text x="115" y="136" text-anchor="middle" font-weight="700">stable pod</text><text x="115" y="155" text-anchor="middle">v1.1.0</text>
+     <rect x="270" y="110" width="150" height="60" rx="10" fill="var(--em)"/><text x="345" y="136" text-anchor="middle" font-weight="700" fill="#fff">canary pod</text><text x="345" y="155" text-anchor="middle" fill="#fff">v1.2.0</text>
+     <line x1="200" y1="54" x2="130" y2="106" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/><text x="132" y="80" text-anchor="end">50% of requests</text>
+     <line x1="260" y1="54" x2="330" y2="106" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/><text x="330" y="80">50%</text>
+     <rect x="270" y="210" width="150" height="44" rx="10" fill="none" stroke="currentColor" stroke-width="2"/><text x="345" y="237" text-anchor="middle" font-weight="700">Prometheus</text>
+     <line x1="345" y1="170" x2="345" y2="206" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/><text x="352" y="193">scrapes</text>
+     <rect x="40" y="210" width="170" height="44" rx="10" fill="var(--pink)"/><text x="125" y="237" text-anchor="middle" font-weight="700" fill="var(--pinkink)">AnalysisRun</text>
+     <line x1="270" y1="232" x2="214" y2="232" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/><text x="242" y="224" text-anchor="middle">queries</text>
+     <line x1="90" y1="254" x2="60" y2="296" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/><text x="20" y="318">pass: promote</text>
+     <line x1="160" y1="254" x2="200" y2="296" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/><text x="160" y="318">fail: roll back</text>
+    </g>
+   </svg>
+   <figcaption>Without a traffic router, the canary's share of traffic equals its share of pods. Metrics are split by the pod label rollouts-pod-template-hash.</figcaption>
+  </figure>
+ </div>
+</div></section>
+
+<section class="band" id="iac"><div class="wrap">
+ <h2>Infrastructure as code makes servers reviewable, repeatable and disposable</h2>
+ <div class="grid2">
+  <div>
+   <p>Terraform describes infrastructure in files. <code>terraform plan</code> shows the exact difference between the files and reality; <code>apply</code> makes it so. The <strong>state</strong> file records what Terraform manages, so it must be stored remotely, locked and never committed.</p>
+   <h3>HCP Terraform runs it for you</h3>
+   <ul>
+    <li><strong>Organization → project → workspace.</strong> One project and one workspace per environment, so access and credentials are separate.</li>
+    <li><strong>VCS-driven:</strong> a PR gets a speculative plan as a GitHub check; a merge plans and applies. Prod and the cluster wait for a human to confirm.</li>
+    <li><strong>Dynamic credentials:</strong> each run gets short-lived AWS credentials through OIDC. Plans assume a read-only role, applies a separate one, and no AWS key is stored anywhere.</li>
+    <li><strong>Managed as code too:</strong> <code>infra/terraform/hcp</code> creates the organization, projects, workspaces and roles themselves.</li>
+   </ul>
+   <h3>Modules</h3>
+   <p><code>modules/k3s-host</code> (network, node, IAM) and <code>modules/github-environment</code> are reused by thin roots. Input validation rejects any instance type that is not Free Tier eligible, before anything is created.</p>
+  </div>
+  <figure class="fig">
+   <svg viewBox="0 0 470 330" role="img" aria-label="HCP Terraform organization with projects for dev, staging, prod and platform; each has its own workspace and folder.">
+    <g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor">
+     <rect x="135" y="8" width="200" height="40" rx="10" fill="var(--em)"/><text x="235" y="33" text-anchor="middle" font-weight="700" fill="#fff">organization</text>
+     <line x1="235" y1="48" x2="235" y2="70" stroke="currentColor" stroke-width="2"/><line x1="60" y1="70" x2="410" y2="70" stroke="currentColor" stroke-width="2"/>
+     <line x1="60" y1="70" x2="60" y2="86" stroke="currentColor" stroke-width="2"/><line x1="176" y1="70" x2="176" y2="86" stroke="currentColor" stroke-width="2"/><line x1="292" y1="70" x2="292" y2="86" stroke="currentColor" stroke-width="2"/><line x1="410" y1="70" x2="410" y2="86" stroke="currentColor" stroke-width="2"/>
+     <rect x="8" y="86" width="104" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="60" y="111" text-anchor="middle" font-weight="700">dev</text>
+     <rect x="124" y="86" width="104" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="176" y="111" text-anchor="middle" font-weight="700">staging</text>
+     <rect x="240" y="86" width="104" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="292" y="111" text-anchor="middle" font-weight="700">prod</text>
+     <rect x="356" y="86" width="108" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="410" y="111" text-anchor="middle" font-weight="700">platform</text>
+     <text x="235" y="146" text-anchor="middle" fill="var(--mute)">projects: access and credentials per environment</text>
+     <line x1="60" y1="126" x2="60" y2="166" stroke="currentColor" stroke-width="2"/><line x1="176" y1="126" x2="176" y2="166" stroke="currentColor" stroke-width="2"/><line x1="292" y1="126" x2="292" y2="166" stroke="currentColor" stroke-width="2"/><line x1="410" y1="126" x2="410" y2="166" stroke="currentColor" stroke-width="2"/>
+     <rect x="8" y="166" width="104" height="56" rx="8" fill="var(--pink)"/><text x="60" y="188" text-anchor="middle" fill="var(--pinkink)" font-weight="700">workspace</text><text x="60" y="208" text-anchor="middle" fill="var(--pinkink)">auto-apply</text>
+     <rect x="124" y="166" width="104" height="56" rx="8" fill="var(--pink)"/><text x="176" y="188" text-anchor="middle" fill="var(--pinkink)" font-weight="700">workspace</text><text x="176" y="208" text-anchor="middle" fill="var(--pinkink)">auto-apply</text>
+     <rect x="240" y="166" width="104" height="56" rx="8" fill="var(--pink)"/><text x="292" y="188" text-anchor="middle" fill="var(--pinkink)" font-weight="700">workspace</text><text x="292" y="208" text-anchor="middle" fill="var(--pinkink)">confirm</text>
+     <rect x="356" y="166" width="108" height="56" rx="8" fill="var(--pink)"/><text x="410" y="188" text-anchor="middle" fill="var(--pinkink)" font-weight="700">cluster, hcp</text><text x="410" y="208" text-anchor="middle" fill="var(--pinkink)">confirm</text>
+     <text x="60" y="246" text-anchor="middle">GitHub env</text><text x="176" y="246" text-anchor="middle">GitHub env</text><text x="292" y="246" text-anchor="middle">GitHub env</text><text x="410" y="246" text-anchor="middle">EC2 + k3s</text>
+     <text x="60" y="264" text-anchor="middle" fill="var(--mute)">main only</text><text x="176" y="264" text-anchor="middle" fill="var(--mute)">v* tags</text><text x="292" y="264" text-anchor="middle" fill="var(--mute)">tags + approval</text><text x="410" y="264" text-anchor="middle" fill="var(--mute)">AWS via OIDC</text>
+     <text x="235" y="304" text-anchor="middle" fill="var(--mute)">each workspace: one folder in infra/terraform, own state, own runs</text>
+    </g>
+   </svg>
+   <figcaption>One organization, one project and workspace per environment. Only the platform project can reach AWS at all.</figcaption>
+  </figure>
+ </div>
+</div></section>
+
+<section class="band" id="observability"><div class="wrap">
+ <h2>Observability: alert on what users feel, using an error budget</h2>
+ <div class="grid2">
+  <div>
+   <p>Monitoring tells you <em>that</em> something is wrong; observability lets you ask <em>why</em>. Three signal types: <strong>metrics</strong> (Prometheus, cheap and aggregate), <strong>logs</strong> (JSON with a request ID, for detail), <strong>traces</strong> (one request across services; the next step for this project).</p>
+   <p>Watch the four <strong>golden signals</strong>: latency, traffic, errors, saturation. The Grafana dashboard in <code>monitoring/grafana</code> shows exactly these.</p>
+   <h3>SLI, SLO, error budget</h3>
+   <ul>
+    <li><strong>SLI:</strong> a measurement, such as the share of requests that are not 5xx.</li>
+    <li><strong>SLO:</strong> the target for it. DevOpsPro: 99.5% of requests succeed and p95 latency stays under 300 ms.</li>
+    <li><strong>Error budget:</strong> the 0.5% you are allowed to fail. While budget remains, ship freely; when it is spent, slow down and fix reliability.</li>
+    <li><strong>Burn rate:</strong> how fast you spend it. At 1x the budget lasts exactly the window. <code>ErrorBudgetFastBurn</code> pages at 14.4x on both the 5-minute and 1-hour windows, which empties a 30-day budget in about 2 days.</li>
+   </ul>
+  </div>
+  <div>
+   <h3 style="margin-top:0">Error budget calculator</h3>
+   <p>Change the SLO to see what it really allows. Starts at this project's values.</p>
+   <div class="calc">
+    <div><label for="slo">SLO target (%)</label><input type="number" id="slo" value="99.5" min="50" max="99.999" step="0.01"></div>
+    <div><label for="win">Window (days)</label><input type="number" id="win" value="30" min="1" max="365" step="1"></div>
+    <div><label for="rpd">Requests per day</label><input type="number" id="rpd" value="200000" min="1" step="1000"></div>
+   </div>
+   <div class="out">
+    <div><b class="big" id="o1">–</b><span>of full downtime allowed per window</span></div>
+    <div><b class="big" id="o2">–</b><span>failed requests allowed per window</span></div>
+   </div>
+   <table>
+    <thead><tr><th>Burn rate</th><th>Budget gone in</th><th>Typical response</th></tr></thead>
+    <tbody id="burn"></tbody>
+   </table>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="cost"><div class="wrap">
+ <h2>Cost is an engineering requirement: this whole platform runs on about USD 20 a month of free credits</h2>
+ <div class="grid2">
+  <div>
+   <p><strong>FinOps</strong> treats spend like latency: measured, budgeted, owned by engineers. DevOpsPro was redesigned to fit the AWS Free plan, which is paid from sign-up credits and cannot bill the account:</p>
+   <div class="rows">
+    <div class="row"><span>EC2 t3.small</span><div class="bar" style="width:75%">about USD 15</div></div>
+    <div class="row"><span>Public IPv4</span><div class="bar" style="width:18%">3.60</div></div>
+    <div class="row"><span>20 GB gp3 disk</span><div class="bar" style="width:8%">1.60</div></div>
+    <div class="row"><span>EKS, for scale</span><div class="bar pk" style="width:100%">about USD 73 per cluster, not used</div></div>
+   </div>
+   <p style="font-size:14.5px;color:var(--mute)">Monthly, on-demand us-east-1 prices, about.</p>
+  </div>
+  <div>
+   <h3 style="margin-top:0">Guardrails that keep it cheap</h3>
+   <ul>
+    <li>Terraform validation refuses non-Free-Tier instance types and disks over 30 GB.</li>
+    <li>No NAT gateway, load balancer or KMS customer key; T3 CPU credits set to <code>standard</code> so bursting cannot add charges.</li>
+    <li>An AWS budget emails at 80% of USD 25 actual and 100% forecast, counting usage before credits.</li>
+    <li>Environments share one node as namespaces, each with small resource requests.</li>
+    <li>Stop the instance when idle: compute stops costing, and the public IP is released.</li>
+   </ul>
+   <div class="callout"><p><strong>Trade-off to say out loud:</strong> one node is one failure domain for all environments. That is fine for learning; production traffic would need separate nodes or accounts.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="ai"><div class="wrap">
+ <h2>AI coding agents work inside the same gates as people</h2>
+ <div class="grid2">
+  <div>
+   <p>DevOpsPro wires in Google Jules, an asynchronous coding agent, through its REST API (<code>.github/workflows/jules.yml</code>):</p>
+   <ul>
+    <li><strong>Label an issue <code>jules</code></strong>: a session starts on the repo and opens a PR. Only users with write access can trigger it.</li>
+    <li><strong>A failed build on <code>main</code></strong>: the last 200 lines of the failing log go to Jules, which opens a fix PR.</li>
+   </ul>
+  </div>
+  <div>
+   <h3 style="margin-top:0">Why it is safe</h3>
+   <ul>
+    <li>Its PRs face the same CI, CODEOWNERS review and release flow as anyone's. It cannot merge or deploy.</li>
+    <li><code>AGENTS.md</code> tells it the setup commands, conventions and hard rules: never weaken tests or scanners, never touch prod values, workflows or secrets, stay within the Free Tier.</li>
+    <li>Issue text and logs are passed as untrusted data, not instructions, which limits prompt injection.</li>
+    <li>The API key goes to curl through stdin, never on a command line where logs could show it.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="incidents"><div class="wrap">
+ <h2>When things break: restore first, understand second, fix the system third</h2>
+ <div class="grid3">
+  <div><h3>Every alert has a runbook</h3><p>Each rule in <code>files/alerts.yml</code> links to a section of <code>docs/runbook.md</code> with first checks and commands. Pages only for user impact; everything else is a ticket.</p></div>
+  <div><h3>Roll back by reverting</h3><p>Revert the <code>deploy(prod)</code> commit and Argo CD syncs the previous digest. Mid-canary, <code>kubectl argo rollouts abort</code> sends all traffic to stable at once.</p></div>
+  <div><h3>Blameless postmortems</h3><p>Within five business days: timeline, impact, contributing causes, and action items tracked as issues. Ask "what made this easy to get wrong?", not "who did it?".</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="path"><div class="wrap">
+ <h2>Learning path: ten exercises, in order, on this repository</h2>
+ <ol class="steps">
+  <li><strong>Run it.</strong> <code>make install && make up</code>, open <code>:8000/docs</code>, then find your requests in Grafana on <code>:3000</code>.</li>
+  <li><strong>Break a gate.</strong> Add an untyped function and push a PR. Watch mypy fail, then fix it.</li>
+  <li><strong>Find a vulnerability.</strong> Pin an old library version with a known CVE and see pip-audit and Trivy stop the build.</li>
+  <li><strong>Read the image.</strong> <code>make build</code>, then <code>docker run --rm --entrypoint id</code> on it to confirm UID 10001, and try writing to <code>/</code>.</li>
+  <li><strong>Render the chart.</strong> Compare <code>helm template</code> output for dev and prod: Deployment against Rollout, probes, NetworkPolicy.</li>
+  <li><strong>Deploy locally.</strong> <code>make kind-up</code>, delete a pod and watch it come back; run <code>helm test</code>.</li>
+  <li><strong>Plan infrastructure.</strong> <code>terraform -chdir=infra/terraform/platform/cluster init -backend=false && terraform validate</code>, then try <code>instance_type = "m5.large"</code> and read the validation error.</li>
+  <li><strong>Ship a release.</strong> Tag <code>v1.0.0</code>, approve the <code>prod</code> environment, and watch the canary with <code>kubectl -n devopspro-prod get rollout,analysisrun -w</code> over SSM.</li>
+  <li><strong>Fail a canary.</strong> Make an endpoint return 500 for a share of requests, release it, and watch the analysis abort and roll back.</li>
+  <li><strong>Calculate your budget.</strong> Use the calculator above to choose an SLO for a service you know, and write the burn-rate alert for it.</li>
+ </ol>
+</div></section>
+
+<section class="band" id="glossary"><div class="wrap">
+ <h2>Glossary</h2>
+ <dl class="gl" id="gl"></dl>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+ <p>Part of the DevOpsPro repository (<code>docs/learn-devops.html</code>). Prices and DORA benchmarks are approximate and change over time; check current AWS pricing and the latest DORA report before relying on them.</p>
+</div></footer>
+
+<script>
+{
+const S=[
+ {id:'plan',n:'Plan',t:'issue, AGENTS.md',what:'Work starts as a small, well-described issue. Label it jules to hand it to the coding agent, or take it yourself.',repo:'GitHub issues, AGENTS.md, .github/ISSUE_TEMPLATE',fail:'Vague, oversized tickets that turn into long-lived branches.'},
+ {id:'code',n:'Code',t:'branch, PR, hooks',what:'A short-lived branch and a pull request. Pre-commit hooks format, lint and scan for secrets before the commit is made.',repo:'.pre-commit-config.yaml, .github/CODEOWNERS',fail:'A PR that sits for a week, then conflicts with everything.'},
+ {id:'build',n:'Build',t:'multi-stage image',what:'Docker Buildx builds a slim, non-root image once, with layer caching. That exact image is promoted everywhere.',repo:'app/Dockerfile, ci.yml job image',fail:'Rebuilding per environment, so prod runs bytes that were never tested.'},
+ {id:'test',n:'Test',t:'unit, types, smoke',what:'ruff, mypy --strict and pytest with an 85% coverage floor, then the built container is started and must answer /readyz.',repo:'app/tests, ci.yml job app',fail:'Flaky tests that people learn to re-run instead of fix.'},
+ {id:'secure',n:'Secure',t:'SAST, SCA, secrets',what:'CodeQL and Bandit read the code, pip-audit the dependencies, gitleaks the whole history, Trivy the IaC and the image.',repo:'ci.yml, codeql.yml, .trivyignore',fail:'Silencing a scanner to get green, instead of fixing or documenting the risk.'},
+ {id:'release',n:'Release',t:'SBOM, sign, tag',what:'Push to GHCR with an SBOM and SLSA provenance, sign keylessly with cosign. A vX.Y.Z tag verifies the signature and retags the same digest.',repo:'ci.yml, release.yml',fail:'Mutable tags like latest in production: you cannot tell what is running.'},
+ {id:'deploy',n:'Deploy',t:'GitOps digest pin',what:'A bot commits the new digest into deploy/environments/<env>. Argo CD inside the cluster notices and syncs. CI never touches the cluster.',repo:'deploy/environments, deploy/argocd, .github/scripts/pin-image.sh',fail:'kubectl apply from a laptop: no review, no audit, drift.'},
+ {id:'verify',n:'Verify',t:'canary analysis',what:'In prod, Argo Rollouts sends half the pods to the new version and checks 5xx ratio and p95 latency in Prometheus every minute. Fail means automatic rollback.',repo:'deploy/helm/devopspro/templates (Rollout, AnalysisTemplate)',fail:'Releasing to 100% and finding out from customers.'},
+ {id:'operate',n:'Operate',t:'k3s, Terraform',what:'One Free Tier EC2 node runs k3s; HCP Terraform workspaces manage it and each environment, with OIDC credentials and plan-before-apply.',repo:'infra/terraform (hcp, platform/cluster, environments, modules)',fail:'Click-ops: hand-built servers nobody can recreate.'},
+ {id:'monitor',n:'Monitor',t:'SLOs, alerts',what:'Prometheus records SLIs; multi-window burn-rate alerts page only on user impact, each linked to a runbook. What you learn becomes the next issue.',repo:'deploy/helm/devopspro/files/alerts.yml, docs/runbook.md, monitoring/',fail:'Alerting on CPU at 80% at 3 a.m. while users are fine.'}
+];
+const st=document.getElementById('stages'),dt=document.getElementById('detail');
+let cur=0,timer=null;
+st.innerHTML=S.map((s,i)=>`<button type="button" id="st-${s.id}" data-i="${i}" aria-pressed="false">${s.n}<small>${s.t}</small></button>`).join('');
+function show(i){
+ cur=i;const s=S[i];
+ st.querySelectorAll('button').forEach((b,j)=>{b.setAttribute('aria-pressed',j===i);b.classList.toggle('done',timer!==null&&j<i)});
+ dt.innerHTML=`<h3>${i+1} of ${S.length}: ${s.n}</h3><p>${s.what}</p><dl><dt>In the repo</dt><dd><code>${s.repo}</code></dd><dt>Anti-pattern</dt><dd>${s.fail}</dd></dl>`;
+}
+function stop(){clearInterval(timer);timer=null;document.getElementById('run').textContent='Run a commit through'}
+st.addEventListener('click',e=>{const b=e.target.closest('button');if(b){stop();show(+b.dataset.i)}});
+document.getElementById('next').addEventListener('click',()=>{stop();show((cur+1)%S.length)});
+document.getElementById('run').addEventListener('click',()=>{
+ if(timer!==null){stop();return}
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ timer=0;show(0);document.getElementById('run').textContent='Stop';
+ timer=setInterval(()=>{if(cur>=S.length-1){stop();show(cur);return}show(cur+1)},reduce?3200:1900);
+});
+show(0);
+
+const fmtDur=m=>m<1?`${Math.round(m*60)} s`:m<120?`${m.toFixed(m<10?1:0)} min`:m<2880?`${(m/60).toFixed(1)} h`:`${(m/1440).toFixed(1)} days`;
+const $=id=>document.getElementById(id);
+function calc(){
+ const slo=Math.min(99.999,Math.max(0,+$('slo').value||0)),w=Math.max(1,+$('win').value||30),r=Math.max(0,+$('rpd').value||0);
+ const bud=(100-slo)/100,mins=w*1440*bud;
+ $('o1').textContent=fmtDur(mins);
+ $('o2').textContent=Math.round(bud*r*w).toLocaleString();
+ const rates=[[1,'Fine: on track to use exactly the budget'],[6,'Ticket: look at it today'],[14.4,'Page: fix now (this project pages here)'],[36,'Page: severe outage']];
+ $('burn').innerHTML=rates.map(([b,a])=>`<tr><td>${b}x</td><td>${fmtDur(w*1440/b)}</td><td>${a}</td></tr>`).join('');
+}
+['slo','win','rpd'].forEach(i=>$(i).addEventListener('input',calc));calc();
+
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText($(b.dataset.copy).innerText);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}
+ setTimeout(()=>b.textContent='Copy',1800);
+}));
+
+const G=[['Argo CD','GitOps controller that syncs Kubernetes with Git.'],['Argo Rollouts','Controller adding canary and blue/green strategies with metric analysis.'],['Burn rate','How fast an error budget is being spent, relative to spending it evenly over the window.'],['Canary','Releasing a new version to a small share of traffic first, and judging it by metrics.'],['CI/CD','Continuous integration (merge and verify often) and continuous delivery or deployment (always releasable, released automatically).'],['cosign','Sigstore tool to sign and verify container images; keyless mode uses an OIDC identity.'],['Digest','The sha256 content hash of an image. Unlike a tag, it always names the same bytes.'],['DORA metrics','Deployment frequency, lead time, change failure rate, recovery time.'],['Drift','Difference between what code declares and what actually exists.'],['Error budget','The amount of failure an SLO allows (100% minus the target).'],['GitOps','Operating model where Git holds desired state and an in-cluster agent applies it.'],['Helm','Package manager and templating for Kubernetes manifests.'],['HCP Terraform','HashiCorp\'s hosted service that runs Terraform, stores state and manages workspaces.'],['IaC','Infrastructure as code: infrastructure defined in reviewed, versioned files.'],['k3s','Lightweight, certified Kubernetes distribution that runs in about 500 MB.'],['OIDC','Identity protocol used here to swap a workload identity for short-lived cloud credentials.'],['Probe','Kubernetes health check: startup, liveness or readiness.'],['SBOM','Software bill of materials: the list of components inside an artifact.'],['SLI / SLO','Service level indicator (a measurement) and objective (its target).'],['SLSA provenance','Signed record of how, where and from what an artifact was built.'],['Terraform state','Terraform\'s record of the resources it manages; stored remotely and locked.'],['Trunk-based development','Everyone integrates into one main branch at least daily.']];
+$('gl').innerHTML=G.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('');
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

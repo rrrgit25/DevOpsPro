@@ -1,0 +1,51 @@
+#!/bin/bash
+# First-boot bootstrap: swap, k3s, Argo CD (core), then hand over to GitOps.
+# Logs: /var/log/cloud-init-output.log   (sudo tail -f it over SSM)
+set -euo pipefail
+
+# 2 GB swap: headroom for a 2 GB node. Pods themselves are not allowed to swap.
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a
+
+# k3s: single server node, secrets encrypted at rest, kubeconfig readable by root only.
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' sh -s - server \
+  --write-kubeconfig-mode 600 \
+  --secrets-encryption \
+  --kubelet-arg=fail-swap-on=false \
+  --kube-apiserver-arg=anonymous-auth=false
+
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+until kubectl get nodes >/dev/null 2>&1; do sleep 5; done
+
+# Argo CD "core": controllers only, no API server/UI (saves memory). Use `argocd --core`
+# or `kubectl` over SSM to inspect it.
+kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f 'https://raw.githubusercontent.com/argoproj/argo-cd/${argocd_version}/manifests/core-install.yaml'
+kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=10m
+
+# Root app: everything else (platform add-ons, the app in dev/staging/prod) comes from Git.
+cat <<'EOF' | kubectl apply -f -
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: '${repo_url}'
+    targetRevision: '${repo_revision}'
+    path: deploy/argocd
+    directory: {recurse: true}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+EOF

@@ -3,5 +3,5 @@
 /infra/                            @rrrgit25
 /deploy/environments/prod/         @rrrgit25
 /.github/workflows/                @rrrgit25
-/deploy/platform/                  @rrrgit25
+/deploy/argocd/                    @rrrgit25
 /AGENTS.md                         @rrrgit25

@@ -1,6 +1,4 @@
 {{- $name := include "devopspro.fullname" . -}}
-{{- /* A canary release renders only its Deployment; everything else belongs to stable. */ -}}
-{{- if not .Values.canary.enabled }}
 {{- if .Values.serviceAccount.create }}
 apiVersion: v1
 kind: ServiceAccount
@@ -31,7 +29,11 @@ metadata:
   name: {{ $name }}
   labels: {{- include "devopspro.labels" . | nindent 4 }}
 spec:
+  {{- if .Values.rollout.enabled }}
+  scaleTargetRef: {apiVersion: argoproj.io/v1alpha1, kind: Rollout, name: {{ $name }}}
+  {{- else }}
   scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  {{- end }}
   minReplicas: {{ .Values.autoscaling.minReplicas }}
   maxReplicas: {{ .Values.autoscaling.maxReplicas }}
   metrics:
@@ -72,7 +74,7 @@ spec:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: {{ . }}}
         {{- end }}
-        # Smoke tests (helm test, Spinnaker run-job) from the same namespace.
+        # helm test pod from the same namespace.
         - podSelector:
             matchLabels: {app.kubernetes.io/component: smoke-test}
       ports:
@@ -122,7 +124,6 @@ metadata:
 spec:
   selector:
     matchLabels: {{- include "devopspro.selectorLabels" . | nindent 6 }}
-  podTargetLabels: [track]   # lets Kayenta split metrics by stable/canary
   endpoints:
     - port: http
       path: /metrics
@@ -138,4 +139,40 @@ metadata:
 spec:
 {{ .Files.Get "files/alerts.yml" | indent 2 }}
 {{- end }}
+{{- if and .Values.rollout.enabled .Values.rollout.analysis.enabled }}
+---
+# Canary SLOs, measured on the canary pods only (Prometheus maps the pod label
+# rollouts-pod-template-hash onto every scraped series). Probe traffic keeps both series alive.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ $name }}-slo
+  labels: {{- include "devopspro.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: namespace
+    - name: canary-hash
+  metrics:
+    - name: error-ratio
+      interval: {{ .Values.rollout.analysis.interval }}
+      failureLimit: 1
+      successCondition: isNaN(result[0]) || result[0] <= {{ .Values.rollout.analysis.maxErrorRatio }}
+      provider:
+        prometheus:
+          address: {{ .Values.rollout.analysis.prometheusAddress }}
+          query: |
+            sum(rate(http_requests_total{namespace="{{ "{{" }}args.namespace{{ "}}" }}",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}",status=~"5.."}[2m]))
+            /
+            sum(rate(http_requests_total{namespace="{{ "{{" }}args.namespace{{ "}}" }}",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[2m]))
+            or vector(0)
+    - name: latency-p95
+      interval: {{ .Values.rollout.analysis.interval }}
+      failureLimit: 1
+      successCondition: isNaN(result[0]) || result[0] <= {{ .Values.rollout.analysis.maxP95Seconds }}
+      provider:
+        prometheus:
+          address: {{ .Values.rollout.analysis.prometheusAddress }}
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ "{{" }}args.namespace{{ "}}" }}",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[2m])))
+            or vector(0)
 {{- end }}

@@ -1,8 +1,9 @@
 # Release: tag vX.Y.Z on a main commit that passed CI.
-#   1. verify the commit's image signature (cosign, keyless)
-#   2. retag that exact image as X.Y.Z (build once, promote many)
-#   3. Spinnaker's docker trigger sees X.Y.Z -> deploy-staging -> smoke test
-#      -> deploy-prod (manual judgment -> canary -> Kayenta -> rollout or rollback)
+#   1. verify the commit's image signature (cosign, keyless) and retag it X.Y.Z (build once)
+#   2. staging: pin the digest in deploy/environments/staging -> Argo CD syncs
+#   3. prod: waits for approval on the "prod" GitHub environment (managed by the
+#      devopspro-prod HCP Terraform workspace), then pins the digest -> Argo CD syncs ->
+#      Argo Rollouts canary + Prometheus analysis -> promote or automatic rollback
 name: Release
 
 on:
@@ -10,8 +11,11 @@ on:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/devopspro
@@ -19,6 +23,12 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: docker/login-action@v4
         with:
@@ -27,11 +37,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: sigstore/cosign-installer@v4.1.4
       - name: Verify signature and publish release tag
+        id: publish
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           SRC="${IMAGE}:sha-${GITHUB_SHA}"
           if ! docker buildx imagetools inspect "$SRC" >/dev/null 2>&1; then
-            echo "::error::No image for ${GITHUB_SHA}. Tag a main commit that passed CI (not a deploy(dev) bot commit)."
+            echo "::error::No image for ${GITHUB_SHA}. Tag a main commit that passed CI (not a deploy bot commit)."
             exit 1
           fi
           cosign verify "$SRC" \
@@ -39,15 +50,47 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
           docker buildx imagetools create -t "${IMAGE}:${VERSION}" "$SRC"
           DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "### Released \`${IMAGE}:${VERSION}\` (\`${DIGEST}\`, signature verified)" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: main}
+      - run: >-
+          .github/scripts/pin-image.sh staging "${{ needs.publish.outputs.digest }}"
+          "${{ needs.publish.outputs.version }}" "deploy(staging): ${GITHUB_REF_NAME} [skip ci]"
+
+  # Approval happens here: check staging, then approve the "prod" environment in the run.
+  deploy-prod:
+    needs: [publish, deploy-staging]
+    runs-on: ubuntu-latest
+    environment: prod
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: main}
+      - run: >-
+          .github/scripts/pin-image.sh prod "${{ needs.publish.outputs.digest }}"
+          "${{ needs.publish.outputs.version }}" "deploy(prod): ${GITHUB_REF_NAME} [skip ci]"
+      - run: |
           {
-            echo "### Released \`${IMAGE}:${VERSION}\`"
-            echo "Digest: \`${DIGEST}\` (signature verified)"
-            echo "Spinnaker pipeline **deploy-staging** triggers on this tag."
+            echo "Prod pinned to \`${{ needs.publish.outputs.digest }}\`. Argo Rollouts now runs the canary;"
+            echo "watch it with \`kubectl argo rollouts get rollout devopspro -n devopspro-prod -w\` (over SSM)."
           } >> "$GITHUB_STEP_SUMMARY"
 
   github-release:
     needs: publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag

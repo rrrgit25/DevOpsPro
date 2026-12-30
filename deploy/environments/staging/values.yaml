@@ -1,13 +1,16 @@
-# Deployed by Spinnaker (pipeline deploy-staging) when a vX.Y.Z image is published.
-# Spinnaker overrides image.tag with the released version.
+# Managed by the Release workflow: a vX.Y.Z tag pins the signed digest here; Argo CD syncs it.
 environment: staging
 image:
   tag: "1.0.0"
   digest: ""
 tests: {enabled: false}
+autoscaling: {enabled: false}
+replicaCount: 1
+podDisruptionBudget: {enabled: false}
+# All three environments share one 2 GB Free Tier node: keep requests small.
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {memory: 128Mi}
 ingress:
   enabled: true
-  host: staging.devopspro.example.com
-# The staging cluster runs no Prometheus Operator; canary analysis happens in prod.
-serviceMonitor: {enabled: false}
-prometheusRule: {enabled: false}
+  host: staging.devopspro.localhost

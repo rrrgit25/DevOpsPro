@@ -3,6 +3,8 @@ kind: AppProject
 metadata:
   name: devopspro
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"   # projects before the apps that use them
 spec:
   description: DevOpsPro service
   sourceRepos:

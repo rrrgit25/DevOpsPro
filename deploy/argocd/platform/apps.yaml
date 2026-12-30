@@ -1,72 +1,67 @@
-# Apply to the prod cluster's Argo CD:  kubectl apply -f deploy/argocd/platform/
-# Sync waves: monitoring (needed by Kayenta) -> operator (CRDs) -> Spinnaker.
+# Synced by the root app (created on first boot by infra/terraform/modules/k3s-host).
+# Sized for one 2 GB Free Tier node: no dashboards, no alertmanager, short retention.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: kube-prometheus-stack
+  name: argo-rollouts
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-rollouts
+    targetRevision: 2.44.3
+    helm:
+      valuesObject:
+        installCRDs: true
+        dashboard: {enabled: false}
+        controller:
+          replicas: 1
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {memory: 192Mi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo-rollouts
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+---
+# Feeds the canary analysis. Scrapes pods annotated prometheus.io/scrape and copies their
+# labels (including rollouts-pod-template-hash) onto the series.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   project: platform
   source:
     repoURL: https://prometheus-community.github.io/helm-charts
-    chart: kube-prometheus-stack
-    targetRevision: 96.14.0
+    chart: prometheus
+    targetRevision: 31.3.4
     helm:
-      releaseName: kube-prometheus-stack
+      releaseName: prometheus
       valuesObject:
-        prometheus:
-          prometheusSpec:
-            # Pick up ServiceMonitors/PrometheusRules from every namespace (devopspro-prod).
-            serviceMonitorSelectorNilUsesHelmValues: false
-            ruleSelectorNilUsesHelmValues: false
-            retention: 15d
+        alertmanager: {enabled: false}
+        kube-state-metrics: {enabled: false}
+        prometheus-node-exporter: {enabled: false}
+        prometheus-pushgateway: {enabled: false}
+        configmapReload:
+          prometheus: {enabled: false}
+        server:
+          retention: 2d
+          persistentVolume: {enabled: false}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {memory: 384Mi}
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
   syncPolicy:
     automated: {prune: true, selfHeal: true}
     syncOptions: [CreateNamespace=true, ServerSideApply=true]
----
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: spinnaker-operator
-  namespace: argocd
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
-spec:
-  project: platform
-  source:
-    repoURL: https://github.com/rrrgit25/DevOpsPro.git
-    targetRevision: main
-    path: deploy/platform/spinnaker-operator
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: spinnaker-operator
-  syncPolicy:
-    automated: {prune: true, selfHeal: true}
-    syncOptions: [ServerSideApply=true]
----
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: spinnaker
-  namespace: argocd
-  annotations:
-    argocd.argoproj.io/sync-wave: "2"
-spec:
-  project: platform
-  source:
-    repoURL: https://github.com/rrrgit25/DevOpsPro.git
-    targetRevision: main
-    path: deploy/platform/spinnaker
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: spinnaker
-  syncPolicy:
-    automated: {prune: true, selfHeal: true}
-    retry:
-      limit: 10
-      backoff: {duration: 30s, factor: 2, maxDuration: 10m}
