@@ -23,14 +23,14 @@ jobs:
       matrix:
         env: [staging, prod]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {ref: main}
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@v4
       - name: Verify signature, retag and resolve digest
         id: img
         run: |
@@ -47,7 +47,7 @@ jobs:
         run: |
           f=deploy/environments/${{ matrix.env }}/values.yaml
           sed -i -E "s|^  tag: .*|  tag: \"${{ steps.img.outputs.version }}\"|; s|^  digest: .*|  digest: \"${{ steps.img.outputs.digest }}\"|" "$f"
-      - uses: peter-evans/create-pull-request@v7
+      - uses: peter-evans/create-pull-request@v8
         with:
           branch: release/${{ matrix.env }}-${{ steps.img.outputs.version }}
           title: "deploy(${{ matrix.env }}): ${{ steps.img.outputs.version }}"
@@ -60,7 +60,7 @@ jobs:
   github-release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
