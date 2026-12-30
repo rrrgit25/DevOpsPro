@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ---------- Build stage: resolve and build wheels ----------
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
@@ -15,7 +15,7 @@ RUN pip install . \
  && pip uninstall -y pip
 
 # ---------- Runtime stage: minimal, non-root ----------
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ARG VERSION=dev
 ARG GIT_SHA=unknown
