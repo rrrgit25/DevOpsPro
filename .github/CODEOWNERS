@@ -1,5 +1,5 @@
 # Require platform review for infrastructure and production changes.
-*                                  @OWNER
-/infra/                            @OWNER/platform
-/deploy/environments/prod/         @OWNER/platform
-/.github/workflows/                @OWNER/platform
+*                                  @rrrgit25
+/infra/                            @rrrgit25
+/deploy/environments/prod/         @rrrgit25
+/.github/workflows/                @rrrgit25

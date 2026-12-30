@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  repository: ghcr.io/OWNER/devopspro
+  repository: ghcr.io/rrrgit25/devopspro
   # Prefer an immutable digest in real environments (set by CD). Tag is a fallback.
   tag: ""
   digest: ""

@@ -22,7 +22,7 @@ groups:
         labels: {severity: page}
         annotations:
           summary: "devopspro is burning its error budget fast"
-          runbook_url: "https://github.com/OWNER/DevOpsPro/blob/main/docs/runbook.md#errorbudgetfastburn"
+          runbook_url: "https://github.com/rrrgit25/DevOpsPro/blob/main/docs/runbook.md#errorbudgetfastburn"
 
       - alert: HighLatencyP95
         expr: devopspro:latency_p95:5m > 0.3
@@ -30,7 +30,7 @@ groups:
         labels: {severity: ticket}
         annotations:
           summary: "devopspro p95 latency above 300ms"
-          runbook_url: "https://github.com/OWNER/DevOpsPro/blob/main/docs/runbook.md#highlatencyp95"
+          runbook_url: "https://github.com/rrrgit25/DevOpsPro/blob/main/docs/runbook.md#highlatencyp95"
 
       - alert: ServiceDown
         expr: up{job="devopspro"} == 0
@@ -38,4 +38,4 @@ groups:
         labels: {severity: page}
         annotations:
           summary: "devopspro target is down"
-          runbook_url: "https://github.com/OWNER/DevOpsPro/blob/main/docs/runbook.md#servicedown"
+          runbook_url: "https://github.com/rrrgit25/DevOpsPro/blob/main/docs/runbook.md#servicedown"

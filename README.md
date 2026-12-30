@@ -4,9 +4,6 @@ A complete reference project showing modern DevOps practices end to end. It incl
 Python microservice and the full platform around it: containers, CI/CD, supply-chain security,
 GitOps delivery, infrastructure as code and SLO-based observability.
 
-> Replace every `OWNER` placeholder with your GitHub org/user before use
-> (`grep -rl OWNER . --exclude-dir=.git`).
-
 ## What's inside
 
 | Area | Implementation |

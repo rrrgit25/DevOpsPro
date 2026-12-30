@@ -9,7 +9,7 @@ spec:
   goTemplate: true
   generators:
     - git:
-        repoURL: https://github.com/OWNER/DevOpsPro.git
+        repoURL: https://github.com/rrrgit25/DevOpsPro.git
         revision: main
         directories:
           - path: deploy/environments/*
@@ -19,7 +19,7 @@ spec:
     spec:
       project: devopspro
       source:
-        repoURL: https://github.com/OWNER/DevOpsPro.git
+        repoURL: https://github.com/rrrgit25/DevOpsPro.git
         targetRevision: main
         path: deploy/helm/devopspro
         helm:

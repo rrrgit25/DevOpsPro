@@ -6,7 +6,7 @@ metadata:
 spec:
   description: DevOpsPro service
   sourceRepos:
-    - https://github.com/OWNER/DevOpsPro.git
+    - https://github.com/rrrgit25/DevOpsPro.git
   destinations:
     - {server: https://kubernetes.default.svc, namespace: devopspro-*}
   clusterResourceWhitelist:
