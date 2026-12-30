@@ -1,4 +1,6 @@
 {{- $name := include "devopspro.fullname" . -}}
+{{- /* A canary release renders only its Deployment; everything else belongs to stable. */ -}}
+{{- if not .Values.canary.enabled }}
 {{- if .Values.serviceAccount.create }}
 apiVersion: v1
 kind: ServiceAccount
@@ -70,6 +72,9 @@ spec:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: {{ . }}}
         {{- end }}
+        # Smoke tests (helm test, Spinnaker run-job) from the same namespace.
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: smoke-test}
       ports:
         - {port: 8000, protocol: TCP}
   egress:
@@ -117,6 +122,7 @@ metadata:
 spec:
   selector:
     matchLabels: {{- include "devopspro.selectorLabels" . | nindent 6 }}
+  podTargetLabels: [track]   # lets Kayenta split metrics by stable/canary
   endpoints:
     - port: http
       path: /metrics
@@ -131,4 +137,5 @@ metadata:
   labels: {{- include "devopspro.labels" . | nindent 4 }}
 spec:
 {{ .Files.Get "files/alerts.yml" | indent 2 }}
+{{- end }}
 {{- end }}

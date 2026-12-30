@@ -1,0 +1,39 @@
+# Applies the application, canary config and pipelines in pipelines/ through Gate.
+# Runs in-cluster after every Argo CD sync, so Gate never needs to be exposed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spinnaker-pipeline-sync
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 2400
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: sync
+          image: python:3.15-alpine
+          command: ["python", "/pipelines/sync.py"]
+          env:
+            - {name: GATE_URL, value: "http://spin-gate.spinnaker:8084"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          volumeMounts:
+            - {name: pipelines, mountPath: /pipelines, readOnly: true}
+      volumes:
+        - name: pipelines
+          configMap:
+            name: spinnaker-pipelines

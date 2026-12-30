@@ -45,23 +45,32 @@ jobs:
         run: terraform fmt -check -recursive infra/terraform
       - name: terraform validate
         run: |
-          for d in infra/terraform/bootstrap infra/terraform/environments/*; do
+          for d in infra/terraform/hcp infra/terraform/platform/* infra/terraform/environments/*; do
             terraform -chdir="$d" init -backend=false -input=false >/dev/null
             terraform -chdir="$d" validate
           done
       - uses: terraform-linters/setup-tflint@v6
       - run: tflint --recursive --chdir infra/terraform
       - uses: azure/setup-helm@v5
-      - name: helm lint + kubeconform
+      - name: helm lint + kubeconform (apps and platform)
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          kc() { ./kubeconform -strict -summary -ignore-missing-schemas -schema-location default \
+                   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'; }
           for env in deploy/environments/*; do
             helm lint deploy/helm/devopspro -f "$env/values.yaml"
-            helm template devopspro deploy/helm/devopspro -f "$env/values.yaml" \
-              | ./kubeconform -strict -summary -ignore-missing-schemas \
-                  -schema-location default \
-                  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+            helm template devopspro deploy/helm/devopspro -f "$env/values.yaml" | kc
           done
+          # The canary variant Spinnaker bakes in prod.
+          helm template devopspro-canary deploy/helm/devopspro -f deploy/environments/prod/values.yaml \
+            --set canary.enabled=true --set canary.stableReleaseName=devopspro | kc
+          for k in deploy/platform/*/; do kubectl kustomize "$k" | kc; done
+      - name: Spinnaker pipelines-as-code
+        run: |
+          for f in deploy/platform/spinnaker/pipelines/*.json; do jq empty "$f"; done
+          jq -e '.triggers[0].pipeline == input.id' \
+            deploy/platform/spinnaker/pipelines/deploy-prod.json deploy/platform/spinnaker/pipelines/deploy-staging.json
+          python -m py_compile deploy/platform/spinnaker/pipelines/sync.py
       - name: Trivy misconfiguration scan (Terraform, Helm, Dockerfile)
         uses: aquasecurity/trivy-action@v0.36.0
         with:

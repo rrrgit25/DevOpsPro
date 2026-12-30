@@ -14,5 +14,5 @@ updates:
     groups:
       actions: {patterns: ["*"]}
   - package-ecosystem: terraform
-    directories: ["/infra/terraform/environments/*", "/infra/terraform/bootstrap"]
+    directories: ["/infra/terraform/environments/*", "/infra/terraform/platform/*", "/infra/terraform/hcp"]
     schedule: {interval: weekly}

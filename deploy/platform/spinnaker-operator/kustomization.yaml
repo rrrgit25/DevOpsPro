@@ -1,0 +1,12 @@
+# Spinnaker Operator v1.4.0 (cluster mode). Pinned to a release tag; bump deliberately.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: spinnaker-operator
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/armory/spinnaker-operator/v1.4.0/deploy/crds/spinnaker.io_spinnakerservices.yaml
+  - https://raw.githubusercontent.com/armory/spinnaker-operator/v1.4.0/deploy/crds/spinnaker.io_spinnakeraccounts.yaml
+  - https://raw.githubusercontent.com/armory/spinnaker-operator/v1.4.0/deploy/operator/cluster/service_account.yaml
+  - https://raw.githubusercontent.com/armory/spinnaker-operator/v1.4.0/deploy/operator/cluster/role.yaml
+  - https://raw.githubusercontent.com/armory/spinnaker-operator/v1.4.0/deploy/operator/cluster/role_binding.yaml
+  - https://raw.githubusercontent.com/armory/spinnaker-operator/v1.4.0/deploy/operator/cluster/deployment.yaml

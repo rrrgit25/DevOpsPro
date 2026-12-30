@@ -1,0 +1,8 @@
+organization        = "devopspro-rrrgit25"
+create_organization = true
+organization_email  = "you@example.com"
+github_owner        = "rrrgit25"
+github_repo         = "DevOpsPro"
+aws_region          = "us-east-1"
+enable_teams        = false
+# jules_api_key     = "..."  # prefer: export TF_VAR_jules_api_key=...

@@ -42,7 +42,7 @@ helm-template: ## Render the chart for every environment
 
 tf-validate: ## fmt + validate all Terraform roots
 	terraform fmt -check -recursive infra/terraform
-	@for d in infra/terraform/bootstrap infra/terraform/environments/*; do \
+	@for d in infra/terraform/hcp infra/terraform/platform/* infra/terraform/environments/*; do \
 	  terraform -chdir=$$d init -backend=false -input=false >/dev/null && terraform -chdir=$$d validate; done
 
 ci: lint test helm-template tf-validate ## Run the CI checks locally

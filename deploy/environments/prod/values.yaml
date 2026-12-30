@@ -1,9 +1,11 @@
-# Promoted from staging via reviewed pull request only (protected environment).
+# Deployed by Spinnaker (pipeline deploy-prod): manual judgment -> canary -> Kayenta -> rollout.
+# Spinnaker overrides image.tag with the released version.
 environment: prod
 logLevel: WARNING
 image:
   tag: "1.0.0"
   digest: ""
+tests: {enabled: false}
 resources:
   requests: {cpu: 250m, memory: 256Mi}
   limits: {memory: 512Mi}

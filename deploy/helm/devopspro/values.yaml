@@ -52,6 +52,17 @@ serviceMonitor:
 prometheusRule:
   enabled: false
 
+# Set by Spinnaker's canary stage: renders only a small Deployment whose pods join the
+# stable Service (selected by name + instance), labelled track=canary for Kayenta.
+canary:
+  enabled: false
+  replicas: 1
+  stableReleaseName: ""   # e.g. "devopspro" when the canary release is "devopspro-canary"
+
+# helm test pod. Disable where manifests are rendered with `helm template` (Spinnaker bake).
+tests:
+  enabled: true
+
 podAnnotations: {}
 nodeSelector: {}
 tolerations: []

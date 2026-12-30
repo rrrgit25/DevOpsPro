@@ -3,14 +3,17 @@ terraform {
   required_providers {
     aws = { source = "hashicorp/aws", version = "~> 6.0" }
   }
-  # Partial config: pass bucket via -backend-config=backend.hcl (see backend.hcl.example).
-  backend "s3" {
-    key          = "devopspro/dev/terraform.tfstate"
-    encrypt      = true
-    use_lockfile = true
+
+  # State and runs live in HCP Terraform: org -> project "devopspro-dev" -> workspace "devopspro-dev".
+  # The organization comes from TF_CLOUD_ORGANIZATION (set by HCP Terraform during remote runs).
+  cloud {
+    workspaces {
+      name = "devopspro-dev"
+    }
   }
 }
 
+# Credentials: HCP Terraform dynamic provider credentials (OIDC) - see infra/terraform/hcp.
 provider "aws" {
   region = var.region
   default_tags {
@@ -46,13 +49,4 @@ module "eks" {
   max_size       = 3
   desired_size   = 2
   tags           = local.tags
-}
-
-module "github_oidc" {
-  source          = "../../modules/github-oidc"
-  github_repo     = var.github_repo
-  role_name       = "${local.name}-github-actions"
-  create_provider = true
-  allowed_refs    = ["environment:dev"]
-  tags            = local.tags
 }

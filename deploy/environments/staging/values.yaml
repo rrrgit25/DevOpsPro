@@ -1,10 +1,13 @@
-# Promoted from dev by the release workflow (on git tag).
+# Deployed by Spinnaker (pipeline deploy-staging) when a vX.Y.Z image is published.
+# Spinnaker overrides image.tag with the released version.
 environment: staging
 image:
   tag: "1.0.0"
   digest: ""
+tests: {enabled: false}
 ingress:
   enabled: true
   host: staging.devopspro.example.com
-serviceMonitor: {enabled: true}
-prometheusRule: {enabled: true}
+# The staging cluster runs no Prometheus Operator; canary analysis happens in prod.
+serviceMonitor: {enabled: false}
+prometheusRule: {enabled: false}

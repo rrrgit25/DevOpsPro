@@ -1,6 +1,8 @@
-# Promotion: tag vX.Y.Z -> retag the already-tested image (build once, promote many)
-# -> open PRs bumping staging and prod. Prod merges require review (CODEOWNERS +
-# protected "prod" environment), so every production change is auditable in git.
+# Release: tag vX.Y.Z on a main commit that passed CI.
+#   1. verify the commit's image signature (cosign, keyless)
+#   2. retag that exact image as X.Y.Z (build once, promote many)
+#   3. Spinnaker's docker trigger sees X.Y.Z -> deploy-staging -> smoke test
+#      -> deploy-prod (manual judgment -> canary -> Kayenta -> rollout or rollback)
 name: Release
 
 on:
@@ -10,54 +12,41 @@ on:
 permissions:
   contents: write
   packages: write
-  pull-requests: write
-  id-token: write
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/devopspro
 
 jobs:
-  promote:
+  publish:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        env: [staging, prod]
     steps:
-      - uses: actions/checkout@v7
-        with: {ref: main}
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: sigstore/cosign-installer@v4.1.4
-      - name: Verify signature, retag and resolve digest
-        id: img
+      - name: Verify signature and publish release tag
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           SRC="${IMAGE}:sha-${GITHUB_SHA}"
+          if ! docker buildx imagetools inspect "$SRC" >/dev/null 2>&1; then
+            echo "::error::No image for ${GITHUB_SHA}. Tag a main commit that passed CI (not a deploy(dev) bot commit)."
+            exit 1
+          fi
           cosign verify "$SRC" \
             --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
           docker buildx imagetools create -t "${IMAGE}:${VERSION}" "$SRC"
           DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "digest=$DIGEST"   >> "$GITHUB_OUTPUT"
-      - name: Bump ${{ matrix.env }} values
-        run: |
-          f=deploy/environments/${{ matrix.env }}/values.yaml
-          sed -i -E "s|^  tag: .*|  tag: \"${{ steps.img.outputs.version }}\"|; s|^  digest: .*|  digest: \"${{ steps.img.outputs.digest }}\"|" "$f"
-      - uses: peter-evans/create-pull-request@v8
-        with:
-          branch: release/${{ matrix.env }}-${{ steps.img.outputs.version }}
-          title: "deploy(${{ matrix.env }}): ${{ steps.img.outputs.version }}"
-          commit-message: "deploy(${{ matrix.env }}): ${{ steps.img.outputs.version }}"
-          body: |
-            Promotes `${{ env.IMAGE }}@${{ steps.img.outputs.digest }}` (${{ github.ref_name }}) to **${{ matrix.env }}**.
-            Signature verified with cosign. Argo CD syncs automatically after merge.
-          labels: deploy,${{ matrix.env }}
+          {
+            echo "### Released \`${IMAGE}:${VERSION}\`"
+            echo "Digest: \`${DIGEST}\` (signature verified)"
+            echo "Spinnaker pipeline **deploy-staging** triggers on this tag."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   github-release:
+    needs: publish
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

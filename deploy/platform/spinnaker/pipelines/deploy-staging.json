@@ -1,0 +1,181 @@
+{
+  "id": "7d1e4c2a-5b3f-4e8a-9c61-0a2f3b4c5d01",
+  "application": "devopspro",
+  "name": "deploy-staging",
+  "description": "Managed in git: deploy/platform/spinnaker/pipelines. UI edits are overwritten.",
+  "keepWaitingPipelines": false,
+  "limitConcurrent": true,
+  "triggers": [
+    {
+      "type": "docker",
+      "enabled": true,
+      "account": "ghcr",
+      "registry": "ghcr.io",
+      "organization": "rrrgit25",
+      "repository": "rrrgit25/devopspro",
+      "tag": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    }
+  ],
+  "expectedArtifacts": [
+    {
+      "id": "chart-repo",
+      "displayName": "chart-repo",
+      "matchArtifact": {
+        "type": "git/repo",
+        "reference": "https://github.com/rrrgit25/DevOpsPro.git",
+        "version": "main",
+        "artifactAccount": "gitrepo"
+      },
+      "defaultArtifact": {
+        "type": "git/repo",
+        "reference": "https://github.com/rrrgit25/DevOpsPro.git",
+        "version": "main",
+        "artifactAccount": "gitrepo"
+      },
+      "useDefaultArtifact": true,
+      "usePriorArtifact": false
+    },
+    {
+      "id": "values-staging",
+      "displayName": "values-staging",
+      "matchArtifact": {
+        "type": "github/file",
+        "reference": "https://api.github.com/repos/rrrgit25/DevOpsPro/contents/deploy/environments/staging/values.yaml",
+        "name": "deploy/environments/staging/values.yaml",
+        "version": "main",
+        "artifactAccount": "github"
+      },
+      "defaultArtifact": {
+        "type": "github/file",
+        "reference": "https://api.github.com/repos/rrrgit25/DevOpsPro/contents/deploy/environments/staging/values.yaml",
+        "name": "deploy/environments/staging/values.yaml",
+        "version": "main",
+        "artifactAccount": "github"
+      },
+      "useDefaultArtifact": true,
+      "usePriorArtifact": false
+    }
+  ],
+  "stages": [
+    {
+      "refId": "1",
+      "requisiteStageRefIds": [],
+      "type": "bakeManifest",
+      "name": "Bake (Helm)",
+      "templateRenderer": "HELM3",
+      "outputName": "devopspro",
+      "namespace": "devopspro-staging",
+      "helmChartFilePath": "deploy/helm/devopspro/Chart.yaml",
+      "inputArtifacts": [
+        {
+          "id": "chart-repo",
+          "account": "gitrepo"
+        },
+        {
+          "id": "values-staging",
+          "account": "github"
+        }
+      ],
+      "overrides": {
+        "image.tag": "${trigger['tag']}",
+        "image.digest": ""
+      },
+      "expectedArtifacts": [
+        {
+          "id": "baked-staging",
+          "displayName": "baked-staging",
+          "matchArtifact": {
+            "type": "embedded/base64",
+            "kind": "base64",
+            "name": "devopspro"
+          },
+          "useDefaultArtifact": false,
+          "usePriorArtifact": false
+        }
+      ]
+    },
+    {
+      "refId": "2",
+      "requisiteStageRefIds": [
+        "1"
+      ],
+      "type": "deployManifest",
+      "name": "Deploy to staging",
+      "account": "staging",
+      "cloudProvider": "kubernetes",
+      "source": "artifact",
+      "manifestArtifactId": "baked-staging",
+      "namespaceOverride": "devopspro-staging",
+      "moniker": {
+        "app": "devopspro"
+      },
+      "skipExpressionEvaluation": true,
+      "trafficManagement": {
+        "enabled": false
+      }
+    },
+    {
+      "refId": "3",
+      "requisiteStageRefIds": [
+        "2"
+      ],
+      "type": "runJobManifest",
+      "name": "Smoke test",
+      "account": "staging",
+      "cloudProvider": "kubernetes",
+      "source": "text",
+      "manifest": {
+        "apiVersion": "batch/v1",
+        "kind": "Job",
+        "metadata": {
+          "generateName": "devopspro-smoke-",
+          "namespace": "devopspro-staging"
+        },
+        "spec": {
+          "backoffLimit": 2,
+          "ttlSecondsAfterFinished": 3600,
+          "template": {
+            "metadata": {
+              "labels": {
+                "app.kubernetes.io/component": "smoke-test",
+                "app.kubernetes.io/part-of": "devopspro"
+              }
+            },
+            "spec": {
+              "restartPolicy": "Never",
+              "securityContext": {
+                "runAsNonRoot": true,
+                "runAsUser": 65534,
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "containers": [
+                {
+                  "name": "smoke",
+                  "image": "curlimages/curl:8.11.1",
+                  "command": [
+                    "sh",
+                    "-c",
+                    "set -e; B=http://devopspro.devopspro-staging.svc; curl -fsS --retry 10 --retry-all-errors --retry-delay 3 $B/readyz; curl -fsS $B/ | grep -q devopspro; id=$(curl -fsS -XPOST -H 'content-type: application/json' -d '{\"name\":\"smoke\"}' $B/api/v1/items | sed -E 's/.*\"id\":([0-9]+).*/\\1/'); curl -fsS -XDELETE $B/api/v1/items/$id; echo SMOKE_OK"
+                  ],
+                  "securityContext": {
+                    "allowPrivilegeEscalation": false,
+                    "readOnlyRootFilesystem": true,
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "consumeArtifactSource": "none",
+      "propertyFile": ""
+    }
+  ]
+}

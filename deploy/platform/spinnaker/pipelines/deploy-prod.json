@@ -1,0 +1,333 @@
+{
+  "id": "7d1e4c2a-5b3f-4e8a-9c61-0a2f3b4c5d02",
+  "application": "devopspro",
+  "name": "deploy-prod",
+  "description": "Managed in git: deploy/platform/spinnaker/pipelines. UI edits are overwritten.",
+  "keepWaitingPipelines": false,
+  "limitConcurrent": true,
+  "parameterConfig": [
+    {
+      "name": "skipCanary",
+      "label": "Skip canary",
+      "default": "false",
+      "required": true,
+      "hasOptions": true,
+      "options": [
+        {
+          "value": "false"
+        },
+        {
+          "value": "true"
+        }
+      ],
+      "description": "Only for the first-ever prod deploy (no stable baseline) or a declared emergency"
+    }
+  ],
+  "triggers": [
+    {
+      "type": "pipeline",
+      "enabled": true,
+      "application": "devopspro",
+      "pipeline": "7d1e4c2a-5b3f-4e8a-9c61-0a2f3b4c5d01",
+      "status": [
+        "successful"
+      ]
+    }
+  ],
+  "expectedArtifacts": [
+    {
+      "id": "chart-repo",
+      "displayName": "chart-repo",
+      "matchArtifact": {
+        "type": "git/repo",
+        "reference": "https://github.com/rrrgit25/DevOpsPro.git",
+        "version": "main",
+        "artifactAccount": "gitrepo"
+      },
+      "defaultArtifact": {
+        "type": "git/repo",
+        "reference": "https://github.com/rrrgit25/DevOpsPro.git",
+        "version": "main",
+        "artifactAccount": "gitrepo"
+      },
+      "useDefaultArtifact": true,
+      "usePriorArtifact": false
+    },
+    {
+      "id": "values-prod",
+      "displayName": "values-prod",
+      "matchArtifact": {
+        "type": "github/file",
+        "reference": "https://api.github.com/repos/rrrgit25/DevOpsPro/contents/deploy/environments/prod/values.yaml",
+        "name": "deploy/environments/prod/values.yaml",
+        "version": "main",
+        "artifactAccount": "github"
+      },
+      "defaultArtifact": {
+        "type": "github/file",
+        "reference": "https://api.github.com/repos/rrrgit25/DevOpsPro/contents/deploy/environments/prod/values.yaml",
+        "name": "deploy/environments/prod/values.yaml",
+        "version": "main",
+        "artifactAccount": "github"
+      },
+      "useDefaultArtifact": true,
+      "usePriorArtifact": false
+    }
+  ],
+  "stages": [
+    {
+      "refId": "1",
+      "requisiteStageRefIds": [],
+      "type": "evaluateVariables",
+      "name": "Resolve version",
+      "variables": [
+        {
+          "key": "version",
+          "value": "${trigger['parentExecution'] != null ? trigger['parentExecution']['trigger']['tag'] : trigger['tag']}"
+        }
+      ]
+    },
+    {
+      "refId": "2",
+      "requisiteStageRefIds": [
+        "1"
+      ],
+      "type": "manualJudgment",
+      "name": "Approve production",
+      "instructions": "Staging smoke test passed for ${version}. Promote to production (canary first)?",
+      "judgmentInputs": [],
+      "failPipeline": true,
+      "stageTimeoutMs": 86400000
+    },
+    {
+      "refId": "3",
+      "requisiteStageRefIds": [
+        "2"
+      ],
+      "type": "bakeManifest",
+      "name": "Bake canary",
+      "templateRenderer": "HELM3",
+      "outputName": "devopspro-canary",
+      "namespace": "devopspro-prod",
+      "helmChartFilePath": "deploy/helm/devopspro/Chart.yaml",
+      "inputArtifacts": [
+        {
+          "id": "chart-repo",
+          "account": "gitrepo"
+        },
+        {
+          "id": "values-prod",
+          "account": "github"
+        }
+      ],
+      "overrides": {
+        "image.tag": "${version}",
+        "image.digest": "",
+        "canary.enabled": "true",
+        "canary.stableReleaseName": "devopspro"
+      },
+      "expectedArtifacts": [
+        {
+          "id": "baked-canary",
+          "displayName": "baked-canary",
+          "matchArtifact": {
+            "type": "embedded/base64",
+            "kind": "base64",
+            "name": "devopspro-canary"
+          },
+          "useDefaultArtifact": false,
+          "usePriorArtifact": false
+        }
+      ],
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${parameters['skipCanary'] != 'true'}"
+      }
+    },
+    {
+      "refId": "4",
+      "requisiteStageRefIds": [
+        "3"
+      ],
+      "type": "deployManifest",
+      "name": "Deploy canary",
+      "account": "prod",
+      "cloudProvider": "kubernetes",
+      "source": "artifact",
+      "manifestArtifactId": "baked-canary",
+      "namespaceOverride": "devopspro-prod",
+      "moniker": {
+        "app": "devopspro"
+      },
+      "skipExpressionEvaluation": true,
+      "trafficManagement": {
+        "enabled": false
+      },
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${parameters['skipCanary'] != 'true'}"
+      },
+      "failPipeline": false,
+      "continuePipeline": true
+    },
+    {
+      "refId": "5",
+      "requisiteStageRefIds": [
+        "4"
+      ],
+      "type": "kayentaCanary",
+      "name": "Canary analysis",
+      "analysisType": "realTime",
+      "failPipeline": false,
+      "continuePipeline": true,
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${parameters['skipCanary'] != 'true'}"
+      },
+      "canaryConfig": {
+        "canaryConfigId": "__CANARY_CONFIG_ID__",
+        "lifetimeDuration": "PT30M",
+        "canaryAnalysisIntervalMins": "10",
+        "metricsAccountName": "prometheus",
+        "storageAccountName": "s3",
+        "scopes": [
+          {
+            "scopeName": "default",
+            "controlScope": "stable",
+            "experimentScope": "canary",
+            "extendedScopeParams": {}
+          }
+        ],
+        "scoreThresholds": {
+          "marginal": "75",
+          "pass": "90"
+        }
+      }
+    },
+    {
+      "refId": "6",
+      "requisiteStageRefIds": [
+        "5"
+      ],
+      "type": "deleteManifest",
+      "name": "Remove canary",
+      "account": "prod",
+      "cloudProvider": "kubernetes",
+      "location": "devopspro-prod",
+      "mode": "static",
+      "manifestName": "deployment devopspro-canary",
+      "options": {
+        "cascading": true
+      },
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${parameters['skipCanary'] != 'true'}"
+      }
+    },
+    {
+      "refId": "7",
+      "requisiteStageRefIds": [
+        "6"
+      ],
+      "type": "bakeManifest",
+      "name": "Bake prod",
+      "templateRenderer": "HELM3",
+      "outputName": "devopspro",
+      "namespace": "devopspro-prod",
+      "helmChartFilePath": "deploy/helm/devopspro/Chart.yaml",
+      "inputArtifacts": [
+        {
+          "id": "chart-repo",
+          "account": "gitrepo"
+        },
+        {
+          "id": "values-prod",
+          "account": "github"
+        }
+      ],
+      "overrides": {
+        "image.tag": "${version}",
+        "image.digest": ""
+      },
+      "expectedArtifacts": [
+        {
+          "id": "baked-prod",
+          "displayName": "baked-prod",
+          "matchArtifact": {
+            "type": "embedded/base64",
+            "kind": "base64",
+            "name": "devopspro"
+          },
+          "useDefaultArtifact": false,
+          "usePriorArtifact": false
+        }
+      ],
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${parameters['skipCanary'] == 'true' || #stage('Canary analysis')['status'].toString() == 'SUCCEEDED'}"
+      }
+    },
+    {
+      "refId": "8",
+      "requisiteStageRefIds": [
+        "7"
+      ],
+      "type": "deployManifest",
+      "name": "Deploy to prod",
+      "account": "prod",
+      "cloudProvider": "kubernetes",
+      "source": "artifact",
+      "manifestArtifactId": "baked-prod",
+      "namespaceOverride": "devopspro-prod",
+      "moniker": {
+        "app": "devopspro"
+      },
+      "skipExpressionEvaluation": true,
+      "trafficManagement": {
+        "enabled": false
+      },
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${parameters['skipCanary'] == 'true' || #stage('Canary analysis')['status'].toString() == 'SUCCEEDED'}"
+      },
+      "failPipeline": false,
+      "continuePipeline": true
+    },
+    {
+      "refId": "9",
+      "requisiteStageRefIds": [
+        "8"
+      ],
+      "type": "undoRolloutManifest",
+      "name": "Roll back prod",
+      "account": "prod",
+      "cloudProvider": "kubernetes",
+      "location": "devopspro-prod",
+      "mode": "static",
+      "manifestName": "deployment devopspro",
+      "numRevisionsBack": 1,
+      "stageEnabled": {
+        "type": "expression",
+        "expression": "${#stage('Deploy to prod')['status'].toString() == 'FAILED_CONTINUE'}"
+      }
+    },
+    {
+      "refId": "10",
+      "requisiteStageRefIds": [
+        "9"
+      ],
+      "type": "checkPreconditions",
+      "name": "Verify release",
+      "preconditions": [
+        {
+          "type": "expression",
+          "failPipeline": true,
+          "context": {
+            "expression": "${(parameters['skipCanary'] == 'true' || #stage('Canary analysis')['status'].toString() == 'SUCCEEDED') && #stage('Deploy to prod')['status'].toString() == 'SUCCEEDED'}",
+            "failureMessage": "Canary failed (canary removed, prod untouched) or the prod rollout failed and was rolled back"
+          }
+        }
+      ]
+    }
+  ]
+}

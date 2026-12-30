@@ -2,9 +2,13 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "devopspro.fullname" . }}
-  labels: {{- include "devopspro.labels" . | nindent 4 }}
+  labels:
+    {{- include "devopspro.labels" . | nindent 4 }}
+    track: {{ include "devopspro.track" . }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
+  {{- if .Values.canary.enabled }}
+  replicas: {{ .Values.canary.replicas }}
+  {{- else if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   revisionHistoryLimit: 5
@@ -12,17 +16,17 @@ spec:
     type: RollingUpdate
     rollingUpdate: {maxSurge: 25%, maxUnavailable: 0}
   selector:
-    matchLabels: {{- include "devopspro.selectorLabels" . | nindent 6 }}
+    matchLabels: {{- include "devopspro.podSelectorLabels" . | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "devopspro.selectorLabels" . | nindent 8 }}
+      labels: {{- include "devopspro.podSelectorLabels" . | nindent 8 }}
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
         prometheus.io/path: /metrics
         {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
     spec:
-      serviceAccountName: {{ include "devopspro.fullname" . }}
+      serviceAccountName: {{ include "devopspro.baseName" . }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       securityContext:

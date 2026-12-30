@@ -1,5 +1,6 @@
-# One Argo CD Application per environment, generated from deploy/environments/*.
-# Git is the single source of truth: CI never talks to the cluster directly.
+# Argo CD (dev cluster) owns dev only: CI commits the new digest, Argo CD syncs it.
+# Staging and prod are released by Spinnaker (deploy/platform/spinnaker) with a manual
+# judgment and Kayenta canary analysis. Add more envs here to move them back to GitOps.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -12,7 +13,7 @@ spec:
         repoURL: https://github.com/rrrgit25/DevOpsPro.git
         revision: main
         directories:
-          - path: deploy/environments/*
+          - path: deploy/environments/dev
   template:
     metadata:
       name: 'devopspro-{{.path.basename}}'
