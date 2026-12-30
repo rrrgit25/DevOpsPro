@@ -1,0 +1,10 @@
+# Promoted from dev by the release workflow (on git tag).
+environment: staging
+image:
+  tag: "1.0.0"
+  digest: ""
+ingress:
+  enabled: true
+  host: staging.devopspro.example.com
+serviceMonitor: {enabled: true}
+prometheusRule: {enabled: true}

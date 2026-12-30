@@ -1,0 +1,19 @@
+# Promoted from staging via reviewed pull request only (protected environment).
+environment: prod
+logLevel: WARNING
+image:
+  tag: "1.0.0"
+  digest: ""
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {memory: 512Mi}
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 20
+podDisruptionBudget: {enabled: true, minAvailable: 2}
+ingress:
+  enabled: true
+  host: devopspro.example.com
+serviceMonitor: {enabled: true}
+prometheusRule: {enabled: true}

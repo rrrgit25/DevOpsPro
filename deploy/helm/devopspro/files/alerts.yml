@@ -1,0 +1,41 @@
+# SLO: 99.5% of requests succeed (non-5xx); p95 latency < 300ms.
+# Uses multi-window burn-rate alerting (Google SRE workbook, ch. 5).
+groups:
+  - name: devopspro-slo
+    rules:
+      - record: devopspro:error_ratio:rate5m
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+      - record: devopspro:error_ratio:rate1h
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[1h]))
+          / clamp_min(sum(rate(http_requests_total[1h])), 1e-9)
+      - record: devopspro:latency_p95:5m
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+
+      - alert: ErrorBudgetFastBurn
+        # 14.4x burn rate exhausts a 30-day budget in ~2 days.
+        expr: devopspro:error_ratio:rate5m > (14.4 * 0.005) and devopspro:error_ratio:rate1h > (14.4 * 0.005)
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "devopspro is burning its error budget fast"
+          runbook_url: "https://github.com/OWNER/DevOpsPro/blob/main/docs/runbook.md#errorbudgetfastburn"
+
+      - alert: HighLatencyP95
+        expr: devopspro:latency_p95:5m > 0.3
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "devopspro p95 latency above 300ms"
+          runbook_url: "https://github.com/OWNER/DevOpsPro/blob/main/docs/runbook.md#highlatencyp95"
+
+      - alert: ServiceDown
+        expr: up{job="devopspro"} == 0
+        for: 1m
+        labels: {severity: page}
+        annotations:
+          summary: "devopspro target is down"
+          runbook_url: "https://github.com/OWNER/DevOpsPro/blob/main/docs/runbook.md#servicedown"

@@ -1,0 +1,66 @@
+# Promotion: tag vX.Y.Z -> retag the already-tested image (build once, promote many)
+# -> open PRs bumping staging and prod. Prod merges require review (CODEOWNERS +
+# protected "prod" environment), so every production change is auditable in git.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+  id-token: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/devopspro
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [staging, prod]
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Verify signature, retag and resolve digest
+        id: img
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          SRC="${IMAGE}:sha-${GITHUB_SHA}"
+          cosign verify "$SRC" \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          docker buildx imagetools create -t "${IMAGE}:${VERSION}" "$SRC"
+          DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "digest=$DIGEST"   >> "$GITHUB_OUTPUT"
+      - name: Bump ${{ matrix.env }} values
+        run: |
+          f=deploy/environments/${{ matrix.env }}/values.yaml
+          sed -i -E "s|^  tag: .*|  tag: \"${{ steps.img.outputs.version }}\"|; s|^  digest: .*|  digest: \"${{ steps.img.outputs.digest }}\"|" "$f"
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: release/${{ matrix.env }}-${{ steps.img.outputs.version }}
+          title: "deploy(${{ matrix.env }}): ${{ steps.img.outputs.version }}"
+          commit-message: "deploy(${{ matrix.env }}): ${{ steps.img.outputs.version }}"
+          body: |
+            Promotes `${{ env.IMAGE }}@${{ steps.img.outputs.digest }}` (${{ github.ref_name }}) to **${{ matrix.env }}**.
+            Signature verified with cosign. Argo CD syncs automatically after merge.
+          labels: deploy,${{ matrix.env }}
+
+  github-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

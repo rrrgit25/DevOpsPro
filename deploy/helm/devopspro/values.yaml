@@ -1,0 +1,57 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/OWNER/devopspro
+  # Prefer an immutable digest in real environments (set by CD). Tag is a fallback.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+environment: dev
+logLevel: INFO
+
+serviceAccount:
+  create: true
+  annotations: {}   # e.g. eks.amazonaws.com/role-arn for IRSA
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: nginx
+  host: devopspro.example.com
+  tls: true
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  # Namespaces allowed to reach the service (ingress controller, monitoring).
+  allowedNamespaces: [ingress-nginx, monitoring]
+
+serviceMonitor:
+  enabled: false   # requires the Prometheus Operator CRDs
+  interval: 30s
+
+prometheusRule:
+  enabled: false
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []

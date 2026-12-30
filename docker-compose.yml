@@ -1,0 +1,42 @@
+# Local development stack: app + Prometheus + Grafana.
+#   docker compose up --build
+#   App:        http://localhost:8000/docs
+#   Prometheus: http://localhost:9090
+#   Grafana:    http://localhost:3000  (admin / admin)
+name: devopspro
+
+services:
+  app:
+    build:
+      context: ./app
+      args:
+        VERSION: local
+    image: devopspro:local
+    ports: ["8000:8000"]
+    environment:
+      APP_ENVIRONMENT: local
+      APP_LOG_LEVEL: INFO
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/helm/devopspro/files/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on: [app]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]

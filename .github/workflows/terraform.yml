@@ -1,0 +1,53 @@
+# Plan on PR (posted as a comment), apply on merge behind a protected environment.
+# AWS auth uses GitHub OIDC (see infra/terraform/modules/github-oidc): no static keys.
+name: Terraform
+
+on:
+  pull_request:
+    paths: ["infra/terraform/**"]
+  push:
+    branches: [main]
+    paths: ["infra/terraform/**"]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # dev before prod
+      matrix:
+        env: [dev, prod]
+    environment: ${{ github.event_name == 'push' && matrix.env || format('{0}-plan', matrix.env) }}
+    defaults:
+      run:
+        working-directory: infra/terraform/environments/${{ matrix.env }}
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_github_repo: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+      - id: plan
+        run: terraform plan -input=false -no-color -out=tfplan
+      - name: Comment plan on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            const body = `### Terraform plan: \`${{ matrix.env }}\`\n<details><summary>Show plan</summary>\n\n\`\`\`hcl\n${process.env.PLAN.slice(-60000)}\n\`\`\`\n</details>`;
+            await github.rest.issues.createComment({...context.repo, issue_number: context.issue.number, body});
+      - name: Apply
+        if: github.event_name == 'push'
+        run: terraform apply -input=false -auto-approve tfplan

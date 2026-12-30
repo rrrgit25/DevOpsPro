@@ -1,0 +1,37 @@
+# One Argo CD Application per environment, generated from deploy/environments/*.
+# Git is the single source of truth: CI never talks to the cluster directly.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: devopspro
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - git:
+        repoURL: https://github.com/OWNER/DevOpsPro.git
+        revision: main
+        directories:
+          - path: deploy/environments/*
+  template:
+    metadata:
+      name: 'devopspro-{{.path.basename}}'
+    spec:
+      project: devopspro
+      source:
+        repoURL: https://github.com/OWNER/DevOpsPro.git
+        targetRevision: main
+        path: deploy/helm/devopspro
+        helm:
+          releaseName: devopspro
+          valueFiles:
+            - '../../environments/{{.path.basename}}/values.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'devopspro-{{.path.basename}}'
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        retry:
+          limit: 5
+          backoff: {duration: 10s, factor: 2, maxDuration: 3m}

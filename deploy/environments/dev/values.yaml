@@ -1,0 +1,9 @@
+# Managed by CD: image.tag/digest are bumped automatically on every merge to main.
+environment: dev
+logLevel: DEBUG
+image:
+  tag: "latest"
+  digest: ""
+autoscaling: {enabled: false}
+replicaCount: 1
+podDisruptionBudget: {enabled: false}
